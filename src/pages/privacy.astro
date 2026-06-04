@@ -1,0 +1,81 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const title = 'Privacy Policy | ClimateRiskCheck';
+const description = 'ClimateRiskCheck privacy policy. We do not collect personal data. Third-party advertising uses cookies.';
+const today = new Date().toISOString().split('T')[0];
+---
+
+<BaseLayout {title} {description}>
+  <article class="prose prose-gray max-w-none">
+    <h1>Privacy Policy</h1>
+    <p class="text-sm text-gray-500">Last updated: {today}</p>
+
+    <h2>Overview</h2>
+    <p>
+      ClimateRiskCheck ("we", "our", "us") does not collect, store, or sell any personal
+      information about visitors. We do not require user accounts or registration.
+    </p>
+
+    <h2>Information We Do Not Collect</h2>
+    <ul>
+      <li>No names, email addresses, or contact information</li>
+      <li>No location data beyond what you voluntarily type into the search bar</li>
+      <li>No payment information</li>
+      <li>No user accounts or login credentials</li>
+    </ul>
+
+    <h2>Third-Party Advertising (Google AdSense)</h2>
+    <p>
+      ClimateRiskCheck uses Google AdSense to display advertisements. Google AdSense may use
+      cookies and similar tracking technologies to serve personalized ads based on your
+      browsing history across websites. We do not control these cookies.
+    </p>
+    <p>
+      You can opt out of personalized advertising by visiting
+      <a href="https://www.google.com/settings/ads" target="_blank" rel="noopener noreferrer">
+        Google's Ad Settings
+      </a> or the
+      <a href="https://optout.networkadvertising.org/" target="_blank" rel="noopener noreferrer">
+        Network Advertising Initiative opt-out page
+      </a>.
+    </p>
+
+    <h2>Analytics</h2>
+    <p>
+      We may use privacy-respecting analytics tools to understand aggregate traffic patterns
+      (e.g., which pages are most visited). This data is anonymous and not tied to
+      individual users.
+    </p>
+
+    <h2>Cookies</h2>
+    <p>
+      ClimateRiskCheck itself does not set first-party cookies. Third-party services (Google
+      AdSense) may set cookies on their own behalf per their respective privacy policies.
+    </p>
+
+    <h2>External Links</h2>
+    <p>
+      Our pages link to external sites such as FEMA and government resources. We are not
+      responsible for the privacy practices of those sites.
+    </p>
+
+    <h2>Children's Privacy</h2>
+    <p>
+      ClimateRiskCheck is not directed at children under 13. We do not knowingly collect
+      personal information from children.
+    </p>
+
+    <h2>Changes to This Policy</h2>
+    <p>
+      We may update this policy from time to time. Changes will be reflected by an
+      updated "Last updated" date at the top of this page.
+    </p>
+
+    <h2>Contact</h2>
+    <p>
+      For privacy-related questions, email:
+      <a href="mailto:privacy@climateriskcheck.com">privacy@climateriskcheck.com</a>.
+    </p>
+  </article>
+</BaseLayout>

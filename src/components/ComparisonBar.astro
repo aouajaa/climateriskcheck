@@ -1,0 +1,35 @@
+---
+interface Props {
+  locationScore: number;
+  stateScore?: number;
+  nationalScore: number;
+  locationName: string;
+  stateName: string;
+}
+
+const { locationScore, stateScore, nationalScore, locationName, stateName } = Astro.props;
+
+const bars = [
+  { label: locationName, score: locationScore, bold: true },
+  ...(stateScore != null ? [{ label: `${stateName} avg.`, score: stateScore, bold: false }] : []),
+  { label: 'US national avg.', score: nationalScore, bold: false },
+];
+---
+
+<div class="bg-white rounded-xl border border-gray-200 p-5 mt-6">
+  <h3 class="font-semibold text-gray-800 mb-4">How it compares</h3>
+  {bars.map(({ label, score, bold }) => (
+    <div class="flex items-center gap-3 mb-3">
+      <span class={`text-sm w-40 flex-shrink-0 truncate ${bold ? 'font-semibold text-gray-900' : 'text-gray-600'}`}>
+        {label}
+      </span>
+      <div class="flex-1 bg-gray-100 rounded-full h-3">
+        <div class="h-3 rounded-full bg-blue-500 transition-all"
+          style={`width: ${Math.min(((score - 1) / 9) * 100, 100)}%;`}></div>
+      </div>
+      <span class={`text-sm w-10 text-right tabular-nums ${bold ? 'font-bold text-gray-900' : 'text-gray-600'}`}>
+        {score.toFixed(1)}
+      </span>
+    </div>
+  ))}
+</div>

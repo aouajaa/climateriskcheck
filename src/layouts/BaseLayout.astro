@@ -1,0 +1,80 @@
+---
+import '../styles/global.css';
+
+interface Props {
+  title: string;
+  description: string;
+  canonicalUrl?: string;
+  structuredData?: object;
+  noindex?: boolean;
+}
+
+const { title, description, canonicalUrl, structuredData, noindex = false } = Astro.props;
+const canonical = canonicalUrl ?? new URL(Astro.url.pathname, Astro.site).href;
+const ADSENSE_PUB_ID = 'ca-pub-XXXXXXXXXXXXXXXXX'; // Replace with your AdSense publisher ID
+---
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{title}</title>
+  <meta name="description" content={description} />
+  <link rel="canonical" href={canonical} />
+  {noindex && <meta name="robots" content="noindex, nofollow" />}
+  <meta property="og:title" content={title} />
+  <meta property="og:description" content={description} />
+  <meta property="og:url" content={canonical} />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ClimateRiskCheck" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content={title} />
+  <meta name="twitter:description" content={description} />
+  <link rel="sitemap" href="/sitemap-index.xml" />
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+
+  <!-- Google AdSense -->
+  <script
+    async
+    src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_PUB_ID}`}
+    crossorigin="anonymous"
+  ></script>
+
+  {structuredData && (
+    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+  )}
+</head>
+<body class="bg-gray-50 text-gray-900 font-sans min-h-screen flex flex-col">
+  <header class="bg-white border-b border-gray-200 py-4 px-4 md:px-6">
+    <div class="max-w-4xl mx-auto flex items-center justify-between">
+      <a href="/" class="text-xl font-bold text-blue-700 hover:text-blue-800">
+        🌍 ClimateRiskCheck
+      </a>
+      <nav class="text-sm text-gray-600 space-x-4">
+        <a href="/" class="hover:text-blue-700">Search</a>
+        <a href="/about" class="hover:text-blue-700">About</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto w-full px-4 py-6 md:py-10 flex-1">
+    <slot />
+  </main>
+
+  <footer class="mt-16 border-t border-gray-200 bg-white py-10 px-4">
+    <div class="max-w-4xl mx-auto text-sm text-gray-500">
+      <p class="mb-2">
+        Data sourced from the FEMA National Risk Index (NRI). For informational purposes only.
+        Always consult official sources and licensed professionals for insurance and safety decisions.
+      </p>
+      <div class="flex flex-wrap gap-4 mt-4">
+        <a href="/about" class="hover:text-gray-700">About</a>
+        <a href="/privacy" class="hover:text-gray-700">Privacy Policy</a>
+        <a href="/sitemap-index.xml" class="hover:text-gray-700">Sitemap</a>
+      </div>
+      <p class="mt-4">© {new Date().getFullYear()} ClimateRiskCheck. All rights reserved.</p>
+    </div>
+  </footer>
+</body>
+</html>

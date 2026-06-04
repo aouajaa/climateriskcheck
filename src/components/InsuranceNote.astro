@@ -1,0 +1,47 @@
+---
+interface Props {
+  score: number;
+  category: string;
+}
+
+const { score, category } = Astro.props;
+
+const notes: Record<string, { headline: string; body: string; color: string }> = {
+  'Very High': {
+    headline: 'High-risk area — review your coverage carefully',
+    body: 'Properties in very high-risk areas often require specialized coverage that standard homeowners policies do not include. Consider flood insurance through the NFIP, wildfire-specific endorsements, or earthquake riders depending on your top hazards. Premiums in these areas can be significantly higher than average.',
+    color: 'border-red-200 bg-red-50',
+  },
+  'High': {
+    headline: 'Above-average risk — check your policy limits',
+    body: 'Standard homeowners insurance may not fully cover all hazards rated highly in this area. Verify that your policy includes adequate coverage for the top local hazards, and ask your insurer about specific endorsements or separate policies (e.g., flood, earthquake).',
+    color: 'border-orange-200 bg-orange-50',
+  },
+  'Moderate': {
+    headline: 'Average risk — standard coverage usually sufficient',
+    body: 'This area carries average natural disaster risk. A standard homeowners or renters policy should cover common events, but review the exclusions for floods and earthquakes, which are almost never included by default.',
+    color: 'border-yellow-200 bg-yellow-50',
+  },
+  'Low': {
+    headline: 'Below-average risk — standard coverage likely adequate',
+    body: 'Natural disaster risk here is below the US average. Standard homeowners insurance will typically be sufficient, but it is still worth reviewing exclusions for floods and earthquakes.',
+    color: 'border-green-200 bg-green-50',
+  },
+  'Very Low': {
+    headline: 'Very low risk area',
+    body: 'This area is among the safest in the country for natural disasters. Standard homeowners insurance provides strong protection for the rare events that do occur here.',
+    color: 'border-blue-200 bg-blue-50',
+  },
+};
+
+const note = notes[category] ?? notes['Moderate'];
+---
+
+<div class={`mt-6 rounded-xl border p-5 ${note.color}`}>
+  <h3 class="font-semibold text-gray-800 mb-2">🏠 What this means for insurance</h3>
+  <p class="font-medium text-gray-800 mb-1">{note.headline}</p>
+  <p class="text-sm text-gray-700">{note.body}</p>
+  <p class="text-xs text-gray-500 mt-3">
+    This is general information only. Consult a licensed insurance professional for advice specific to your property.
+  </p>
+</div>

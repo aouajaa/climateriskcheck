@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  body {
+    @apply antialiased;
+  }
+}
+
+@layer components {
+  .prose h2 {
+    @apply text-xl font-semibold text-gray-800 mt-8 mb-3;
+  }
+  .prose p {
+    @apply text-gray-600 leading-relaxed mb-4;
+  }
+}

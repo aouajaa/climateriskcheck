@@ -1,0 +1,37 @@
+---
+import HazardBar from './HazardBar.astro';
+import type { RiskSummaryRow } from '../lib/db';
+
+interface Props {
+  summary: RiskSummaryRow;
+}
+
+const { summary } = Astro.props;
+
+const hazards: [string, number][] = [
+  ['flood',         summary.flood_score],
+  ['wildfire',      summary.wildfire_score],
+  ['earthquake',    summary.earthquake_score],
+  ['tornado',       summary.tornado_score],
+  ['hurricane',     summary.hurricane_score],
+  ['wind',          summary.wind_score],
+  ['hail',          summary.hail_score],
+  ['drought',       summary.drought_score],
+  ['heat',          summary.heat_score],
+  ['winter',        summary.winter_score],
+  ['lightning',     summary.lightning_score],
+  ['landslide',     summary.landslide_score],
+  ['tsunami',       summary.tsunami_score],
+  ['volcano',       summary.volcano_score],
+  ['avalanche',     summary.avalanche_score],
+  ['coastal_flood', summary.coastal_flood_score],
+  ['cold_wave',     summary.cold_wave_score],
+  ['ice_storm',     summary.ice_storm_score],
+].sort((a, b) => b[1] - a[1]);
+---
+
+<div class="divide-y divide-gray-100">
+  {hazards.map(([hazard, score]) => (
+    <HazardBar hazard={hazard} score={score} />
+  ))}
+</div>

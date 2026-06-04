@@ -1,0 +1,28 @@
+---
+import { HAZARD_LABELS, HAZARD_ICONS, scoreToColor } from '../lib/risk-labels';
+
+interface Props {
+  hazard: string;
+  score: number;
+}
+
+const { hazard, score } = Astro.props;
+const label = HAZARD_LABELS[hazard] ?? hazard;
+const icon = HAZARD_ICONS[hazard] ?? '⚠️';
+const color = scoreToColor(score);
+const pct = ((score - 1) / 9) * 100;
+---
+
+<div class="flex items-center gap-3 py-2">
+  <span class="text-lg w-6 text-center flex-shrink-0" aria-hidden="true">{icon}</span>
+  <span class="text-sm text-gray-700 w-36 flex-shrink-0 truncate">{label}</span>
+  <div class="flex-1 bg-gray-100 rounded-full h-2" role="progressbar"
+       aria-valuenow={score} aria-valuemin={1} aria-valuemax={10}
+       aria-label={`${label} risk`}>
+    <div class="h-2 rounded-full transition-all duration-300"
+      style={`width: ${pct}%; background-color: ${color};`}></div>
+  </div>
+  <span class="text-sm font-medium w-10 text-right tabular-nums" style={`color: ${color};`}>
+    {score.toFixed(1)}
+  </span>
+</div>

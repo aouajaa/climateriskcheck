@@ -1,0 +1,171 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import RiskScoreBadge from '../../../components/RiskScoreBadge.astro';
+import HazardGrid from '../../../components/HazardGrid.astro';
+import RiskSummaryCard from '../../../components/RiskSummaryCard.astro';
+import ComparisonBar from '../../../components/ComparisonBar.astro';
+import Breadcrumb from '../../../components/Breadcrumb.astro';
+import AdSlot from '../../../components/AdSlot.astro';
+import InsuranceNote from '../../../components/InsuranceNote.astro';
+import RelatedLocations from '../../../components/RelatedLocations.astro';
+import LiveAlerts from '../../../components/LiveAlerts.astro';
+import {
+  getLocationBySlug,
+  getRiskSummary,
+  getChildLocations,
+  getRelatedCities,
+  getZipsInCity,
+} from '../../../lib/db';
+import { generateMetaTitle, generateMetaDescription } from '../../../lib/seo';
+
+const { state, location: locationSlug } = Astro.params;
+const fullSlug = `${state}/${locationSlug}`;
+const locationRow = await getLocationBySlug(fullSlug);
+if (!locationRow) return Astro.redirect('/404');
+const summary = await getRiskSummary(locationRow.id);
+if (!summary) return Astro.redirect('/404');
+
+const isCounty = locationRow.type === 'county';
+const isCity = locationRow.type === 'city';
+
+const children = isCounty
+  ? await getChildLocations('county', locationRow.state_code, locationRow.county_fips ?? undefined, 20)
+  : isCity
+    ? await getZipsInCity(locationRow.city_name ?? locationRow.name, locationRow.state_code, 12)
+    : [];
+
+const relatedCities = isCity
+  ? await getRelatedCities(locationRow.state_code, locationRow.slug, 8)
+  : [];
+
+const displayName = isCounty
+  ? `${locationRow.name} County`
+  : locationRow.name;
+
+const title = generateMetaTitle(
+  locationRow.type,
+  displayName,
+  locationRow.state_name
+);
+const description = generateMetaDescription(
+  locationRow.type,
+  displayName,
+  locationRow.state_name,
+  summary.overall_score,
+  summary.risk_category,
+  summary.top_hazard_1 ?? undefined
+);
+
+const countyHref = isCity && locationRow.county_name && locationRow.county_fips
+  ? `/risk/${state}/${locationRow.county_name.toLowerCase().replace(/\s+/g, '-')}-county`
+  : undefined;
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: title,
+  description,
+  url: `https://www.climateriskcheck.com/risk/${fullSlug}`,
+  about: {
+    '@type': 'AdministrativeArea',
+    name: displayName,
+    address: {
+      '@type': 'PostalAddress',
+      addressCountry: 'US',
+      addressRegion: locationRow.state_code,
+      ...(isCity ? { addressLocality: locationRow.name } : {}),
+    },
+  },
+};
+---
+
+<BaseLayout {title} {description} {structuredData}>
+  <Breadcrumb crumbs={[
+    { label: locationRow.state_name, href: `/risk/${state}` },
+    ...(isCity && countyHref && locationRow.county_name
+      ? [{ label: `${locationRow.county_name} County`, href: countyHref }]
+      : []),
+    { label: displayName },
+  ]} />
+
+  <h1 class="text-3xl font-bold text-gray-900 mb-1">
+    Natural Disaster Risk in {displayName}
+  </h1>
+  <p class="text-gray-500 mb-6 text-lg">{locationRow.state_name}</p>
+
+  <AdSlot slot="TOP_AD_SLOT_ID" />
+
+  <div class="grid md:grid-cols-3 gap-6 mt-6">
+    <div class="md:col-span-1 flex justify-center md:justify-start">
+      <RiskScoreBadge score={summary.overall_score} category={summary.risk_category} />
+    </div>
+    <div class="md:col-span-2">
+      <RiskSummaryCard {summary} locationLabel={displayName} />
+    </div>
+  </div>
+
+  <section class="mt-8 bg-white rounded-xl border border-gray-200 p-5">
+    <h2 class="font-semibold text-gray-800 mb-4">All 18 Hazard Scores</h2>
+    <HazardGrid {summary} />
+  </section>
+
+  <AdSlot slot="MID_AD_SLOT_ID" />
+
+  <ComparisonBar
+    locationScore={summary.overall_score}
+    stateScore={summary.state_avg_score ?? undefined}
+    nationalScore={summary.national_avg_score}
+    locationName={displayName}
+    stateName={locationRow.state_name}
+  />
+
+  <LiveAlerts
+    lat={locationRow.latitude}
+    lon={locationRow.longitude}
+    stateCode={locationRow.state_code}
+    locationName={displayName}
+  />
+
+  <InsuranceNote score={summary.overall_score} category={summary.risk_category} />
+
+  {isCounty && children.length > 0 && (
+    <RelatedLocations
+      locations={children}
+      heading={`Cities in ${displayName}`}
+      baseHref={`/risk/${state}/`}
+    />
+  )}
+
+  {isCity && children.length > 0 && (
+    <section class="mt-8">
+      <h2 class="font-semibold text-gray-800 mb-3">ZIP Codes in {displayName}</h2>
+      <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+        {children.map(zip => (
+          <a
+            href={`/zip/${zip.zip_code}`}
+            class="px-4 py-3 bg-white rounded-lg border border-gray-200
+                   hover:border-blue-300 text-sm text-center transition-colors"
+          >
+            <span class="font-medium text-blue-700">{zip.zip_code}</span>
+          </a>
+        ))}
+      </div>
+    </section>
+  )}
+
+  {isCity && relatedCities.length > 0 && (
+    <RelatedLocations
+      locations={relatedCities}
+      heading={`Other cities in ${locationRow.state_name}`}
+      baseHref={`/risk/${state}/`}
+    />
+  )}
+
+  <section class="mt-8 text-sm text-gray-500 bg-gray-50 rounded-xl p-4 border border-gray-100">
+    <p>
+      <strong>Data source:</strong> FEMA National Risk Index (NRI). Scores normalized to 1–10
+      across all US counties. {isCity && 'City scores inherit county-level FEMA data. '}
+      For informational purposes only.
+    </p>
+  </section>
+</BaseLayout>

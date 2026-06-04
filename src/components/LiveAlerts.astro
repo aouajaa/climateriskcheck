@@ -1,0 +1,277 @@
+---
+interface Props {
+  lat?: number | null;
+  lon?: number | null;
+  stateCode?: string;
+  locationName?: string;
+  national?: boolean;
+}
+const { lat, lon, stateCode = '', locationName = 'this area', national = false } = Astro.props;
+const uid = Math.random().toString(36).slice(2, 8);
+---
+
+{national ? (
+  <section class="mt-8 rounded-2xl border border-gray-200 bg-white overflow-hidden shadow-sm">
+    <div class="flex items-center justify-between px-5 py-3 bg-gray-900 text-white">
+      <div class="flex items-center gap-2 font-semibold text-sm">
+        <span class="inline-block w-2 h-2 rounded-full bg-red-400 animate-pulse"></span>
+        US National Live Conditions
+      </div>
+      <span id={`lu-${uid}`} class="text-xs text-gray-400"></span>
+    </div>
+
+    <div id={`wrap-${uid}`} class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-gray-100">
+      <div class="p-5 animate-pulse flex flex-col gap-2">
+        <div class="h-3 bg-gray-100 rounded w-24"></div>
+        <div class="h-8 bg-gray-100 rounded w-16"></div>
+        <div class="h-3 bg-gray-100 rounded w-32"></div>
+      </div>
+      <div class="p-5 animate-pulse flex flex-col gap-2">
+        <div class="h-3 bg-gray-100 rounded w-24"></div>
+        <div class="h-8 bg-gray-100 rounded w-16"></div>
+        <div class="h-3 bg-gray-100 rounded w-32"></div>
+      </div>
+      <div class="p-5 animate-pulse flex flex-col gap-2">
+        <div class="h-3 bg-gray-100 rounded w-24"></div>
+        <div class="h-8 bg-gray-100 rounded w-16"></div>
+        <div class="h-3 bg-gray-100 rounded w-32"></div>
+      </div>
+    </div>
+
+    <div id={`detail-${uid}`} class="hidden border-t border-gray-100"></div>
+  </section>
+) : (
+  <section class="mt-8">
+    <div class="flex items-center justify-between mb-3">
+      <h2 class="text-xl font-semibold text-gray-800 flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse"></span>
+        Live Conditions
+      </h2>
+      <span id={`lu-${uid}`} class="text-xs text-gray-400"></span>
+    </div>
+    <div id={`wrap-${uid}`} class="space-y-3">
+      <div class="bg-gray-50 border border-gray-200 rounded-xl p-4 text-sm text-gray-400 animate-pulse">
+        Checking live alerts…
+      </div>
+    </div>
+  </section>
+)}
+
+<script define:vars={{ lat, lon, stateCode, locationName, national, uid }}>
+(async () => {
+  const wrap     = document.getElementById(`wrap-${uid}`);
+  const luEl     = document.getElementById(`lu-${uid}`);
+  const detailEl = document.getElementById(`detail-${uid}`);
+
+  const SEV_CLS  = { Extreme:'bg-red-50 border-red-400 text-red-900', Severe:'bg-orange-50 border-orange-400 text-orange-900', Moderate:'bg-yellow-50 border-yellow-400 text-yellow-900', Minor:'bg-blue-50 border-blue-300 text-blue-900', Unknown:'bg-gray-50 border-gray-300 text-gray-800' };
+  const SEV_ICON = { Extreme:'🚨', Severe:'⚠️', Moderate:'🔶', Minor:'ℹ️', Unknown:'📢' };
+  const safe = async (fn) => { try { return await fn(); } catch { return null; } };
+
+  // ─── NATIONAL MODE ────────────────────────────────────────────────
+  if (national) {
+    let allAlerts = [], allQuakes = [], allFires = [];
+
+    await Promise.all([
+      safe(async () => {
+        const r = await fetch('https://api.weather.gov/alerts/active?status=actual&message_type=alert', { signal: AbortSignal.timeout(9000) });
+        if (r.ok) allAlerts = (await r.json()).features ?? [];
+      }),
+      safe(async () => {
+        const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+        const r = await fetch(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&minmagnitude=4.5&orderby=time&limit=20&starttime=${yesterday}`, { signal: AbortSignal.timeout(9000) });
+        if (r.ok) allQuakes = (await r.json()).features ?? [];
+      }),
+      safe(async () => {
+        const r = await fetch('https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/Active_Fires/FeatureServer/0/query?where=1%3D1&outFields=IncidentName,GISAcres,PercentContained,POOState&resultRecordCount=50&f=json', { signal: AbortSignal.timeout(9000) });
+        if (r.ok) allFires = (await r.json()).features ?? [];
+      }),
+    ]);
+
+    const extremeCount = allAlerts.filter(f => ['Extreme','Severe'].includes(f.properties?.severity)).length;
+    const biggestQuake = allQuakes[0] ?? null;
+
+    const alertColor = allAlerts.length === 0 ? 'text-green-600' : extremeCount > 0 ? 'text-red-600' : 'text-orange-500';
+    const quakeColor = allQuakes.length === 0 ? 'text-green-600' : 'text-purple-600';
+    const fireColor  = allFires.length  === 0 ? 'text-green-600' : allFires.length > 50 ? 'text-red-600' : 'text-orange-500';
+
+    // Render tiles — each is a button
+    wrap.innerHTML = `
+      <button id="tile-weather-${uid}" class="p-5 text-left hover:bg-gray-50 transition-colors w-full group">
+        <div class="text-xs text-gray-400 uppercase tracking-wide mb-1 flex items-center gap-1.5">
+          ⚡ Weather Alerts
+          <span class="ml-auto text-gray-300 group-hover:text-gray-400 text-lg leading-none">›</span>
+        </div>
+        <div class="text-3xl font-bold ${alertColor}">${allAlerts.length}</div>
+        <div class="text-xs text-gray-500 mt-1">${extremeCount > 0 ? extremeCount + ' Extreme/Severe' : allAlerts.length === 0 ? 'None active' : 'Active nationwide'}</div>
+      </button>
+      <button id="tile-quake-${uid}" class="p-5 text-left hover:bg-gray-50 transition-colors w-full group">
+        <div class="text-xs text-gray-400 uppercase tracking-wide mb-1 flex items-center gap-1.5">
+          🌍 Earthquakes (24h, M4.5+)
+          <span class="ml-auto text-gray-300 group-hover:text-gray-400 text-lg leading-none">›</span>
+        </div>
+        <div class="text-3xl font-bold ${quakeColor}">${allQuakes.length}</div>
+        <div class="text-xs text-gray-500 mt-1">${biggestQuake ? 'Largest: M' + biggestQuake.properties.mag?.toFixed(1) + ' — ' + (biggestQuake.properties.place ?? '') : 'None detected'}</div>
+      </button>
+      <button id="tile-fire-${uid}" class="p-5 text-left hover:bg-gray-50 transition-colors w-full group">
+        <div class="text-xs text-gray-400 uppercase tracking-wide mb-1 flex items-center gap-1.5">
+          🔥 Active Wildfires
+          <span class="ml-auto text-gray-300 group-hover:text-gray-400 text-lg leading-none">›</span>
+        </div>
+        <div class="text-3xl font-bold ${fireColor}">${allFires.length}</div>
+        <div class="text-xs text-gray-500 mt-1">${allFires.length === 0 ? 'None active' : 'Across the US'}</div>
+      </button>`;
+
+    // Build unified items list
+    const SEV_ORDER = { Extreme:0, Severe:1, Moderate:2, Minor:3, Unknown:4 };
+    const SEV_BADGE = { Extreme:'bg-red-100 text-red-700', Severe:'bg-orange-100 text-orange-700', Moderate:'bg-yellow-100 text-yellow-700', Minor:'bg-blue-100 text-blue-700', Unknown:'bg-gray-100 text-gray-600' };
+
+    const items = [
+      ...allAlerts.map(f => {
+        const p = f.properties ?? {};
+        const sev = p.severity ?? 'Unknown';
+        const expires = p.expires ? new Date(p.expires).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : 'N/A';
+        return {
+          type: 'weather', sortKey: SEV_ORDER[sev] ?? 4,
+          html: `<div class="px-5 py-3.5 flex gap-3 items-start hover:bg-gray-50 item-weather">
+            <span class="text-xl mt-0.5">${SEV_ICON[sev] ?? '📢'}</span>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="font-semibold text-sm text-gray-900">${p.event ?? 'Alert'}</span>
+                <span class="text-xs px-1.5 py-0.5 rounded font-medium ${SEV_BADGE[sev] ?? SEV_BADGE.Unknown}">${sev}</span>
+              </div>
+              <div class="text-xs text-gray-500 mt-0.5 truncate">${p.areaDesc ?? ''}</div>
+              <div class="text-xs text-gray-400 mt-0.5">Expires ${expires} · NOAA</div>
+            </div>
+          </div>`
+        };
+      }),
+      ...allQuakes.map(f => {
+        const p = f.properties ?? {};
+        const mag = p.mag ?? 0;
+        const magColor = mag >= 6 ? 'text-red-600' : mag >= 5 ? 'text-orange-500' : 'text-purple-600';
+        const depth = f.geometry?.coordinates?.[2];
+        const when = new Date(p.time).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+        return {
+          type: 'quake', sortKey: 10 - mag,
+          html: `<div class="px-5 py-3.5 flex gap-4 items-center hover:bg-gray-50 item-quake">
+            <div class="text-center min-w-[3rem]">
+              <div class="text-2xl font-bold ${magColor}">M${mag.toFixed(1)}</div>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="font-semibold text-sm text-gray-900">${p.place ?? 'Unknown'}${p.tsunami===1?' 🌊':''}</div>
+              <div class="text-xs text-gray-400 mt-0.5">${when}${depth!=null?' · Depth '+Math.round(depth)+' km':''} · USGS</div>
+            </div>
+          </div>`
+        };
+      }),
+      ...allFires.map(f => {
+        const a = f.attributes ?? {};
+        const acres = a.GISAcres ? Math.round(a.GISAcres).toLocaleString() : '?';
+        const pct = a.PercentContained ?? '?';
+        const pctColor = pct==='?' ? 'text-gray-400' : pct>=75 ? 'text-green-600' : pct>=25 ? 'text-orange-500' : 'text-red-600';
+        return {
+          type: 'fire', sortKey: -(a.GISAcres ?? 0),
+          html: `<div class="px-5 py-3.5 flex gap-4 items-center hover:bg-gray-50 item-fire">
+            <span class="text-2xl">🔥</span>
+            <div class="flex-1 min-w-0">
+              <div class="font-semibold text-sm text-gray-900">${a.IncidentName ?? 'Active Fire'}</div>
+              <div class="text-xs text-gray-500 mt-0.5">${a.POOState ?? ''} · ${acres} acres · NIFC</div>
+            </div>
+            <div class="text-right min-w-[4rem]">
+              <div class="font-bold text-sm ${pctColor}">${pct}%</div>
+              <div class="text-xs text-gray-400">contained</div>
+            </div>
+          </div>`
+        };
+      }),
+    ].sort((a, b) => a.sortKey - b.sortKey);
+
+    // Render detail panel (open by default, mixed)
+    const renderList = (filterType = null) => {
+      const filtered = filterType ? items.filter(i => i.type === filterType) : items;
+      if (!filtered.length) return '<div class="px-5 py-4 text-sm text-gray-400">No events for this category.</div>';
+      return filtered.map(i => i.html).join('');
+    };
+
+    detailEl.classList.remove('hidden');
+    detailEl.innerHTML = `<div class="divide-y divide-gray-100 max-h-80 overflow-y-auto" id="list-${uid}">${renderList()}</div>`;
+
+    // Tile highlight state
+    const tileIds = { weather: `tile-weather-${uid}`, quake: `tile-quake-${uid}`, fire: `tile-fire-${uid}` };
+    const ACTIVE_CLS = 'bg-blue-50 ring-2 ring-inset ring-blue-300';
+    let activeTab = null;
+
+    const setFilter = (tab) => {
+      // Toggle off
+      if (activeTab === tab) {
+        activeTab = null;
+        Object.values(tileIds).forEach(id => document.getElementById(id)?.classList.remove(...ACTIVE_CLS.split(' ')));
+        document.getElementById(`list-${uid}`).innerHTML = renderList();
+        return;
+      }
+      activeTab = tab;
+      Object.entries(tileIds).forEach(([key, id]) => {
+        const el = document.getElementById(id);
+        if (el) { el.classList.remove(...ACTIVE_CLS.split(' ')); if (key===tab) el.classList.add(...ACTIVE_CLS.split(' ')); }
+      });
+      document.getElementById(`list-${uid}`).innerHTML = renderList(tab);
+    };
+
+    document.getElementById(`tile-weather-${uid}`)?.addEventListener('click', () => setFilter('weather'));
+    document.getElementById(`tile-quake-${uid}`)?.addEventListener('click',   () => setFilter('quake'));
+    document.getElementById(`tile-fire-${uid}`)?.addEventListener('click',    () => setFilter('fire'));
+
+  // ─── LOCATION PAGE MODE ───────────────────────────────────────────
+  } else {
+    let weatherAlerts = [], quakes = [], fires = [];
+
+    await safe(async () => {
+      const url = (lat != null && lon != null)
+        ? `https://api.weather.gov/alerts/active?point=${lat},${lon}`
+        : `https://api.weather.gov/alerts/active?area=${stateCode}`;
+      const r = await fetch(url, { signal: AbortSignal.timeout(9000) });
+      if (r.ok) weatherAlerts = (await r.json()).features?.slice(0, 5) ?? [];
+    });
+
+    if (lat != null && lon != null) {
+      await safe(async () => {
+        const start = new Date(Date.now() - 7*86400000).toISOString().split('T')[0];
+        const r = await fetch(`https://earthquake.usgs.gov/fdsnws/event/1/query?format=geojson&latitude=${lat}&longitude=${lon}&maxradiuskm=200&minmagnitude=2.5&orderby=time&limit=5&starttime=${start}`, { signal: AbortSignal.timeout(9000) });
+        if (r.ok) quakes = (await r.json()).features?.slice(0, 3) ?? [];
+      });
+      await safe(async () => {
+        const d = 2.5;
+        const r = await fetch(`https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/Active_Fires/FeatureServer/0/query?where=1%3D1&outFields=IncidentName,GISAcres,PercentContained&geometry=${lon-d},${lat-d},${lon+d},${lat+d}&geometryType=esriGeometryEnvelope&spatialRel=esriSpatialRelIntersects&f=json`, { signal: AbortSignal.timeout(9000) });
+        if (r.ok) fires = (await r.json()).features?.slice(0, 3) ?? [];
+      });
+    }
+
+    const cards = [];
+    for (const feat of weatherAlerts) {
+      const p = feat.properties ?? {};
+      const sev = p.severity ?? 'Unknown';
+      const cls = SEV_CLS[sev] ?? SEV_CLS.Unknown;
+      const icon = SEV_ICON[sev] ?? '📢';
+      const expires = p.expires ? new Date(p.expires).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'}) : 'N/A';
+      cards.push(`<div class="border rounded-xl p-4 ${cls}"><div class="flex gap-3"><span class="text-2xl leading-none mt-0.5">${icon}</span><div><div class="font-semibold text-sm">${p.event ?? 'Weather Alert'}</div><div class="text-xs mt-1 opacity-80 line-clamp-2">${p.headline ?? (p.description??'').slice(0,140)}</div><div class="text-xs mt-1.5 opacity-60">Expires ${expires} · NOAA</div></div></div></div>`);
+    }
+    for (const feat of quakes) {
+      const p = feat.properties ?? {};
+      const mag = p.mag != null ? p.mag.toFixed(1) : '?';
+      const when = new Date(p.time).toLocaleDateString('en-US',{month:'short',day:'numeric'});
+      cards.push(`<div class="border rounded-xl p-4 bg-purple-50 border-purple-300 text-purple-900"><div class="flex gap-3"><span class="text-2xl leading-none mt-0.5">🌍</span><div><div class="font-semibold text-sm">M${mag} Earthquake</div><div class="text-xs mt-1 opacity-80">${p.place ?? 'Nearby'}</div><div class="text-xs mt-1.5 opacity-60">${when} · within 200 km · USGS</div></div></div></div>`);
+    }
+    for (const feat of fires) {
+      const a = feat.attributes ?? {};
+      const acres = a.GISAcres ? Math.round(a.GISAcres).toLocaleString() : '?';
+      cards.push(`<div class="border rounded-xl p-4 bg-red-50 border-red-400 text-red-900"><div class="flex gap-3"><span class="text-2xl leading-none mt-0.5">🔥</span><div><div class="font-semibold text-sm">${a.IncidentName ?? 'Active Fire'}</div><div class="text-xs mt-1 opacity-80">${acres} acres · ${a.PercentContained ?? '?'}% contained</div><div class="text-xs mt-1.5 opacity-60">Active wildfire within ~150 mi · NIFC</div></div></div></div>`);
+    }
+    if (!cards.length) {
+      cards.push(`<div class="border rounded-xl p-4 bg-green-50 border-green-300 text-green-900"><div class="flex gap-3"><span class="text-2xl leading-none mt-0.5">✅</span><div><div class="font-semibold text-sm">No Active Alerts</div><div class="text-xs mt-1 opacity-80">No weather warnings, recent earthquakes, or active wildfires detected near ${locationName}.</div></div></div></div>`);
+    }
+    if (wrap) wrap.innerHTML = cards.join('');
+  }
+
+  if (luEl) luEl.textContent = `Updated ${new Date().toLocaleTimeString()}`;
+})();
+</script>

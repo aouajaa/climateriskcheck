@@ -1,0 +1,81 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SearchBar from '../components/SearchBar.astro';
+import { searchLocations } from '../lib/db';
+import { slugify } from '../lib/slugify';
+
+const query = Astro.url.searchParams.get('q')?.trim() ?? '';
+
+let results = query ? await searchLocations(query, 15) : [];
+
+// If exactly one result, redirect directly
+if (results.length === 1) {
+  const loc = results[0];
+  const dest = loc.type === 'zip' ? `/zip/${loc.zip_code}` : `/risk/${loc.full_slug}`;
+  return Astro.redirect(dest);
+}
+
+// If query is a 5-digit ZIP, redirect
+if (/^\d{5}$/.test(query)) {
+  return Astro.redirect(`/zip/${query}`);
+}
+
+const title = query
+  ? `Search results for "${query}" | ClimateRiskCheck`
+  : 'Search | ClimateRiskCheck';
+const description = 'Search for natural disaster risk scores by city name or ZIP code.';
+---
+
+<BaseLayout {title} {description} noindex={true}>
+  <h1 class="text-2xl font-bold text-gray-900 mb-6">
+    {query ? `Results for "${query}"` : 'Search ClimateRiskCheck'}
+  </h1>
+
+  <div class="mb-8">
+    <SearchBar defaultValue={query} />
+  </div>
+
+  {!query && (
+    <p class="text-gray-500 text-center mt-8">
+      Enter a city name or 5-digit ZIP code to look up natural disaster risk.
+    </p>
+  )}
+
+  {query && results.length === 0 && (
+    <div class="text-center mt-8">
+      <p class="text-gray-600 mb-4">No results found for <strong>"{query}"</strong>.</p>
+      <p class="text-sm text-gray-500">
+        Try a full city name like "Austin" or a 5-digit ZIP code like "78701".
+      </p>
+    </div>
+  )}
+
+  {results.length > 1 && (
+    <ul class="divide-y divide-gray-100 bg-white rounded-xl border border-gray-200 overflow-hidden">
+      {results.map(loc => {
+        const href = loc.type === 'zip'
+          ? `/zip/${loc.zip_code}`
+          : `/risk/${loc.full_slug}`;
+        const subtitle = loc.type === 'zip'
+          ? `${loc.city_name ? loc.city_name + ', ' : ''}${loc.state_name}`
+          : loc.state_name;
+        const typeLabel = loc.type === 'zip' ? 'ZIP Code' : loc.type === 'city' ? 'City' : 'County';
+        return (
+          <li>
+            <a href={href}
+               class="flex items-center justify-between px-4 py-4
+                      hover:bg-blue-50 transition-colors">
+              <div>
+                <span class="font-medium text-gray-900">{loc.name}</span>
+                <span class="ml-2 text-sm text-gray-500">{subtitle}</span>
+              </div>
+              <span class="text-xs text-gray-400 bg-gray-100 px-2 py-1 rounded">
+                {typeLabel}
+              </span>
+            </a>
+          </li>
+        );
+      })}
+    </ul>
+  )}
+</BaseLayout>

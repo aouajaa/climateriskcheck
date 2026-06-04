@@ -1,0 +1,128 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import RiskScoreBadge from '../../components/RiskScoreBadge.astro';
+import HazardGrid from '../../components/HazardGrid.astro';
+import RiskSummaryCard from '../../components/RiskSummaryCard.astro';
+import ComparisonBar from '../../components/ComparisonBar.astro';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import AdSlot from '../../components/AdSlot.astro';
+import InsuranceNote from '../../components/InsuranceNote.astro';
+import RelatedLocations from '../../components/RelatedLocations.astro';
+import LiveAlerts from '../../components/LiveAlerts.astro';
+import {
+  getLocationByZip,
+  getRiskSummary,
+  getRelatedCities,
+} from '../../lib/db';
+import { generateMetaTitle, generateMetaDescription } from '../../lib/seo';
+import { slugify } from '../../lib/slugify';
+
+const { zipcode } = Astro.params;
+const location = await getLocationByZip(zipcode!);
+if (!location) return Astro.redirect('/404');
+const summary = await getRiskSummary(location.id);
+if (!summary) return Astro.redirect('/404');
+
+const stateSlug = slugify(location.state_name);
+const relatedCities = await getRelatedCities(location.state_code, '', 8);
+
+const title = generateMetaTitle('zip', location.name, location.state_name, zipcode);
+const description = generateMetaDescription(
+  'zip',
+  `ZIP ${zipcode}${location.city_name ? ` (${location.city_name})` : ''}`,
+  location.state_name,
+  summary.overall_score,
+  summary.risk_category,
+  summary.top_hazard_1 ?? undefined
+);
+
+const cityHref = location.city_name
+  ? `/risk/${stateSlug}/${slugify(location.city_name)}`
+  : undefined;
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: title,
+  description,
+  url: `https://www.climateriskcheck.com/zip/${zipcode}`,
+  about: {
+    '@type': 'Place',
+    name: `ZIP Code ${zipcode}`,
+    address: {
+      '@type': 'PostalAddress',
+      postalCode: zipcode,
+      addressCountry: 'US',
+      addressRegion: location.state_code,
+      ...(location.city_name ? { addressLocality: location.city_name } : {}),
+    },
+  },
+};
+---
+
+<BaseLayout {title} {description} {structuredData}>
+  <Breadcrumb crumbs={[
+    { label: location.state_name, href: `/risk/${stateSlug}` },
+    ...(location.city_name && cityHref
+      ? [{ label: location.city_name, href: cityHref }]
+      : []),
+    { label: `ZIP ${zipcode}` },
+  ]} />
+
+  <h1 class="text-3xl font-bold text-gray-900 mb-1">
+    Natural Disaster Risk — ZIP Code {zipcode}
+  </h1>
+  {location.city_name && (
+    <p class="text-gray-500 mb-6 text-lg">{location.city_name}, {location.state_name}</p>
+  )}
+
+  <AdSlot slot="TOP_AD_SLOT_ID" />
+
+  <div class="grid md:grid-cols-3 gap-6 mt-6">
+    <div class="md:col-span-1 flex justify-center md:justify-start">
+      <RiskScoreBadge score={summary.overall_score} category={summary.risk_category} />
+    </div>
+    <div class="md:col-span-2">
+      <RiskSummaryCard {summary} locationLabel={`ZIP ${zipcode}`} />
+    </div>
+  </div>
+
+  <section class="mt-8 bg-white rounded-xl border border-gray-200 p-5">
+    <h2 class="font-semibold text-gray-800 mb-4">All 18 Hazard Scores</h2>
+    <HazardGrid {summary} />
+  </section>
+
+  <AdSlot slot="MID_AD_SLOT_ID" />
+
+  <ComparisonBar
+    locationScore={summary.overall_score}
+    stateScore={summary.state_avg_score ?? undefined}
+    nationalScore={summary.national_avg_score}
+    locationName={`ZIP ${zipcode}`}
+    stateName={location.state_name}
+  />
+
+  <LiveAlerts
+    lat={location.latitude}
+    lon={location.longitude}
+    stateCode={location.state_code}
+    locationName={`ZIP ${zipcode}`}
+  />
+
+  <InsuranceNote score={summary.overall_score} category={summary.risk_category} />
+
+  <RelatedLocations
+    locations={relatedCities}
+    heading={`Other cities in ${location.state_name}`}
+    baseHref={`/risk/${stateSlug}/`}
+  />
+
+  <section class="mt-8 text-sm text-gray-500 bg-gray-50 rounded-xl p-4 border border-gray-100">
+    <p>
+      <strong>Data source:</strong> FEMA National Risk Index (NRI). County-level data
+      applied to ZIP codes within each county. Scores are normalized to 1–10 across all
+      US counties. This information is for general awareness only — consult official
+      emergency management resources and a licensed insurer for property-specific advice.
+    </p>
+  </section>
+</BaseLayout>

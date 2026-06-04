@@ -1,0 +1,91 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import SearchBar from '../components/SearchBar.astro';
+import AdSlot from '../components/AdSlot.astro';
+import { getAllStates } from '../lib/db';
+import RiskMap from '../components/RiskMap.astro';
+import LiveAlerts from '../components/LiveAlerts.astro';
+
+const states = await getAllStates();
+
+const title = 'Natural Disaster Risk by ZIP Code & City | ClimateRiskCheck';
+const description =
+  'Check natural disaster risk for any US city, ZIP code, or county. FEMA-sourced flood, earthquake, wildfire, tornado, and hurricane risk scores. Free lookup.';
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: 'ClimateRiskCheck',
+  url: 'https://www.climateriskcheck.com',
+  description,
+  potentialAction: {
+    '@type': 'SearchAction',
+    target: { '@type': 'EntryPoint', urlTemplate: 'https://www.climateriskcheck.com/search?q={search_term_string}' },
+    'query-input': 'required name=search_term_string',
+  },
+};
+---
+
+<BaseLayout {title} {description} {structuredData}>
+  <section class="text-center py-10">
+    <h1 class="text-4xl font-bold text-gray-900 mb-3">
+      Natural Disaster Risk Lookup
+    </h1>
+    <p class="text-lg text-gray-600 mb-8 max-w-xl mx-auto">
+      Check flood, earthquake, wildfire, and tornado risk for any US city,
+      ZIP code, or county. Free. No account needed.
+    </p>
+    <SearchBar />
+    <p class="mt-3 text-sm text-gray-500">
+      Try: <a href="/search?q=Austin" class="underline hover:text-blue-700">Austin TX</a> ·
+      <a href="/zip/90210" class="underline hover:text-blue-700">90210</a> ·
+      <a href="/search?q=Miami" class="underline hover:text-blue-700">Miami</a>
+    </p>
+  </section>
+
+  <LiveAlerts national={true} />
+
+  <AdSlot slot="1234567890" />
+
+  <RiskMap />
+
+  <section class="mt-10">
+    <h2 class="text-xl font-semibold text-gray-800 mb-4">Browse by State</h2>
+    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+      {states.map(state => (
+        <a
+          href={`/risk/${state.slug}`}
+          class="px-3 py-2 text-sm bg-white border border-gray-200 rounded-lg
+                 hover:border-blue-400 hover:text-blue-700 text-center transition-colors"
+        >
+          {state.name}
+        </a>
+      ))}
+    </div>
+  </section>
+
+  <AdSlot slot="0987654321" />
+
+  <section class="mt-12 prose prose-gray max-w-none">
+    <h2>How Natural Disaster Risk is Calculated</h2>
+    <p>
+      ClimateRiskCheck uses data from the <strong>FEMA National Risk Index (NRI)</strong>,
+      a comprehensive dataset that scores every US county across 18 natural hazard types
+      including flood, earthquake, wildfire, tornado, hurricane, hail, extreme heat, and more.
+      Scores are normalized to a 1–10 scale (10 = highest risk) for easy comparison across locations.
+    </p>
+    <p>
+      ZIP code and city scores are derived from their parent county FEMA data.
+      The overall score is the average of all 18 hazard scores. Always verify important
+      decisions with your local emergency management office and a licensed insurance provider.
+    </p>
+    <h2>What the Scores Mean</h2>
+    <p>
+      <strong>8–10 (Very High):</strong> Significantly elevated risk — multiple serious hazards.
+      <strong>6–8 (High):</strong> Above-average risk — review your insurance.
+      <strong>4–6 (Moderate):</strong> Average US risk level.
+      <strong>2–4 (Low):</strong> Below-average risk.
+      <strong>1–2 (Very Low):</strong> Among the safest areas in the US.
+    </p>
+  </section>
+</BaseLayout>

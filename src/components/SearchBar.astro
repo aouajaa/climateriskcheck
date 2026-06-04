@@ -1,0 +1,45 @@
+---
+interface Props {
+  placeholder?: string;
+  defaultValue?: string;
+}
+
+const { placeholder = 'Enter city name or ZIP code...', defaultValue = '' } = Astro.props;
+---
+
+<form action="/search" method="get" class="relative max-w-xl mx-auto" role="search">
+  <label for="search-input" class="sr-only">Search by city name or ZIP code</label>
+  <input
+    id="search-input"
+    type="search"
+    name="q"
+    value={defaultValue}
+    placeholder={placeholder}
+    class="w-full px-5 py-4 text-lg border-2 border-blue-300 rounded-xl
+           focus:outline-none focus:border-blue-500 shadow-sm pr-28"
+    autocomplete="off"
+    spellcheck="false"
+  />
+  <button
+    type="submit"
+    class="absolute right-3 top-1/2 -translate-y-1/2 bg-blue-600 text-white
+           px-5 py-2 rounded-lg hover:bg-blue-700 font-medium text-sm transition-colors"
+  >
+    Search
+  </button>
+</form>
+
+<script>
+  const input = document.getElementById('search-input') as HTMLInputElement | null;
+  if (input) {
+    input.addEventListener('keydown', (e: KeyboardEvent) => {
+      if (e.key === 'Enter') {
+        const v = input.value.trim();
+        if (/^\d{5}$/.test(v)) {
+          e.preventDefault();
+          window.location.href = `/zip/${v}`;
+        }
+      }
+    });
+  }
+</script>

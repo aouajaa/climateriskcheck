@@ -1,0 +1,146 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import RiskScoreBadge from '../../../components/RiskScoreBadge.astro';
+import HazardGrid from '../../../components/HazardGrid.astro';
+import ComparisonBar from '../../../components/ComparisonBar.astro';
+import Breadcrumb from '../../../components/Breadcrumb.astro';
+import AdSlot from '../../../components/AdSlot.astro';
+import {
+  getLocationBySlug,
+  getRiskSummary,
+  getCountiesInState,
+} from '../../../lib/db';
+import LiveAlerts from '../../../components/LiveAlerts.astro';
+import { generateMetaTitle, generateMetaDescription } from '../../../lib/seo';
+import { scoreToColor, scoreToTextColor } from '../../../lib/risk-labels';
+
+const { state } = Astro.params;
+const location = await getLocationBySlug(state!);
+if (!location) return Astro.redirect('/404');
+const summary = await getRiskSummary(location.id);
+
+const counties = await getCountiesInState(location.state_code);
+
+const title = generateMetaTitle('state', location.name);
+const description = generateMetaDescription(
+  'state',
+  location.name,
+  location.name,
+  summary?.overall_score ?? 4.5,
+  summary?.risk_category ?? 'Moderate'
+);
+
+const structuredData = {
+  '@context': 'https://schema.org',
+  '@type': 'WebPage',
+  name: title,
+  description,
+  url: `https://www.climateriskcheck.com/risk/${state}`,
+  about: {
+    '@type': 'AdministrativeArea',
+    name: location.name,
+    address: { '@type': 'PostalAddress', addressCountry: 'US', addressRegion: location.state_code },
+  },
+};
+---
+
+<BaseLayout {title} {description} {structuredData}>
+  <Breadcrumb crumbs={[{ label: location.name }]} />
+
+  <h1 class="text-3xl font-bold text-gray-900 mb-1">
+    Natural Disaster Risk in {location.name}
+  </h1>
+  <p class="text-gray-500 mb-6">Statewide risk overview — all {counties.length} counties</p>
+
+  {summary ? (
+    <>
+      <AdSlot slot="TOP_AD_SLOT_ID" />
+
+      <div class="grid md:grid-cols-3 gap-6 mt-6">
+        <div class="md:col-span-1 flex justify-center md:justify-start">
+          <RiskScoreBadge score={summary.overall_score} category={summary.risk_category} />
+        </div>
+        <div class="md:col-span-2">
+          <div class="bg-white rounded-xl border border-gray-200 p-5 h-full">
+            <h2 class="font-semibold text-gray-800 mb-2">State Risk Summary</h2>
+            <p class="text-sm text-gray-600">
+              Average natural disaster risk score across all counties in {location.name}.
+              {summary.top_hazard_1 && (
+                <> Top hazards include <strong>{summary.top_hazard_1}</strong>
+                {summary.top_hazard_2 && <>, <strong>{summary.top_hazard_2}</strong></>}
+                {summary.top_hazard_3 && <>, and <strong>{summary.top_hazard_3}</strong></>}.</>
+              )}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <section class="mt-8 bg-white rounded-xl border border-gray-200 p-5">
+        <h2 class="font-semibold text-gray-800 mb-4">Statewide Hazard Scores</h2>
+        <HazardGrid {summary} />
+      </section>
+
+      <ComparisonBar
+        locationScore={summary.overall_score}
+        nationalScore={summary.national_avg_score}
+        locationName={location.name}
+        stateName={location.name}
+      />
+    </>
+  ) : (
+    <p class="text-gray-500">Risk score data not yet available for this state.</p>
+  )}
+
+  <LiveAlerts
+    stateCode={location.state_code}
+    locationName={location.name}
+  />
+
+  <AdSlot slot="MID_AD_SLOT_ID" />
+
+  <section class="mt-8">
+    <h2 class="text-xl font-semibold text-gray-800 mb-4">
+      All Counties in {location.name}
+    </h2>
+    <div class="bg-white rounded-xl border border-gray-200 overflow-hidden">
+      <table class="w-full text-sm">
+        <thead class="bg-gray-50 border-b border-gray-200">
+          <tr>
+            <th class="text-left px-4 py-3 font-medium text-gray-700">County</th>
+            <th class="text-right px-4 py-3 font-medium text-gray-700">Risk Score</th>
+            <th class="text-right px-4 py-3 font-medium text-gray-700 hidden sm:table-cell">Category</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100">
+          {counties.map(county => (
+            <tr class="hover:bg-gray-50 transition-colors">
+              <td class="px-4 py-3">
+                <a
+                  href={`/risk/${state}/${county.slug}-county`}
+                  class="font-medium text-blue-700 hover:text-blue-900"
+                >
+                  {county.name} County
+                </a>
+              </td>
+              <td class="px-4 py-3 text-right tabular-nums">
+                {county.overall_score != null ? (
+                  <span style={`color: ${scoreToColor(county.overall_score)};`} class="font-bold">
+                    {county.overall_score.toFixed(1)}
+                  </span>
+                ) : '—'}
+              </td>
+              <td class="px-4 py-3 text-right hidden sm:table-cell text-gray-600">
+                {county.overall_score != null
+                  ? (county.overall_score >= 8 ? 'Very High'
+                     : county.overall_score >= 6 ? 'High'
+                     : county.overall_score >= 4 ? 'Moderate'
+                     : county.overall_score >= 2 ? 'Low' : 'Very Low')
+                  : '—'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</BaseLayout>

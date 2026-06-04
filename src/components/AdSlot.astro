@@ -1,0 +1,22 @@
+---
+interface Props {
+  slot: string;      // Your AdSense ad slot ID
+  format?: string;
+  fullWidth?: boolean;
+}
+
+const { slot, format = 'auto', fullWidth = true } = Astro.props;
+const PUB_ID = 'ca-pub-XXXXXXXXXXXXXXXXX'; // Replace with your AdSense publisher ID
+---
+
+<div class="my-6 text-center overflow-hidden">
+  <ins
+    class="adsbygoogle"
+    style={`display:block;${fullWidth ? 'width:100%;' : ''}`}
+    data-ad-client={PUB_ID}
+    data-ad-slot={slot}
+    data-ad-format={format}
+    data-full-width-responsive="true"
+  ></ins>
+  <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
+</div>

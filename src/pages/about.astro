@@ -1,0 +1,87 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const title = 'About ClimateRiskCheck | Natural Disaster Risk Data';
+const description =
+  'ClimateRiskCheck provides free natural disaster risk scores for every US city, county, and ZIP code using FEMA National Risk Index data. Learn how our scores are calculated.';
+---
+
+<BaseLayout {title} {description}>
+  <article class="prose prose-gray max-w-none">
+    <h1>About ClimateRiskCheck</h1>
+
+    <p>
+      ClimateRiskCheck is a free tool that helps homeowners, renters, and prospective home
+      buyers understand the natural disaster risk profile of any US location — by city,
+      county, or ZIP code. No account required. No cost.
+    </p>
+
+    <h2>Data Source: FEMA National Risk Index</h2>
+    <p>
+      All risk data comes from the <strong>FEMA National Risk Index (NRI)</strong>,
+      a publicly available dataset published by the Federal Emergency Management Agency.
+      The NRI scores every US county across 18 natural hazard types using expected annual
+      loss data, social vulnerability, and community resilience factors.
+    </p>
+
+    <h2>The 18 Natural Hazards</h2>
+    <p>ClimateRiskCheck covers every hazard type in the FEMA NRI dataset:</p>
+    <ul>
+      <li>Riverine Flooding</li>
+      <li>Earthquake</li>
+      <li>Wildfire</li>
+      <li>Tornado</li>
+      <li>Hurricane</li>
+      <li>Strong Wind</li>
+      <li>Hail</li>
+      <li>Drought</li>
+      <li>Extreme Heat</li>
+      <li>Winter Weather</li>
+      <li>Lightning</li>
+      <li>Landslide</li>
+      <li>Tsunami</li>
+      <li>Volcanic Activity</li>
+      <li>Avalanche</li>
+      <li>Coastal Flooding</li>
+      <li>Cold Wave</li>
+      <li>Ice Storm</li>
+    </ul>
+
+    <h2>How Scores Are Calculated</h2>
+    <p>
+      FEMA NRI county-level risk ratings are normalized to a 1–10 scale using percentile
+      ranking across all US counties (1 = lowest risk, 10 = highest risk). The overall
+      score for a location is the average of all 18 individual hazard scores.
+    </p>
+    <p>
+      ZIP code and city scores are derived from the FEMA data for the parent county,
+      since FEMA publishes county-level data only. Local topography, building codes, and
+      other micro-level factors are not captured in these scores.
+    </p>
+
+    <h2>Risk Categories</h2>
+    <ul>
+      <li><strong>Very High (8–10):</strong> Significantly elevated risk</li>
+      <li><strong>High (6–8):</strong> Above-average risk</li>
+      <li><strong>Moderate (4–6):</strong> Average US risk level</li>
+      <li><strong>Low (2–4):</strong> Below-average risk</li>
+      <li><strong>Very Low (1–2):</strong> Among the safest areas in the US</li>
+    </ul>
+
+    <h2>Limitations & Disclaimer</h2>
+    <p>
+      ClimateRiskCheck is for general informational purposes only. Risk scores reflect
+      county-level data as of the most recent FEMA NRI update and may not reflect local
+      conditions, recent development, updated flood maps, or other site-specific factors.
+      Do not rely solely on ClimateRiskCheck for insurance decisions, real estate transactions,
+      or emergency preparedness planning. Always consult official FEMA resources, your
+      local emergency management office, and a licensed insurance professional.
+    </p>
+
+    <h2>Contact</h2>
+    <p>
+      Questions or feedback? Email us at
+      <a href="mailto:info@climateriskcheck.com">info@climateriskcheck.com</a>.
+    </p>
+  </article>
+</BaseLayout>
