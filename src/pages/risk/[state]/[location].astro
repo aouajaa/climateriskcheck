@@ -9,6 +9,9 @@ import AdSlot from '../../../components/AdSlot.astro';
 import InsuranceNote from '../../../components/InsuranceNote.astro';
 import RelatedLocations from '../../../components/RelatedLocations.astro';
 import LiveAlerts from '../../../components/LiveAlerts.astro';
+import CityNarrative from '../../../components/CityNarrative.astro';
+import LocalFactors from '../../../components/LocalFactors.astro';
+import WeatherHistory from '../../../components/WeatherHistory.astro';
 import {
   getLocationBySlug,
   getRiskSummary,
@@ -127,6 +130,22 @@ const structuredData = {
   />
 
   <InsuranceNote score={summary.overall_score} category={summary.risk_category} />
+
+  {isCity && (
+    <CityNarrative location={locationRow} summary={summary} />
+  )}
+
+  {isCity && (
+    <LocalFactors location={locationRow} summary={summary} />
+  )}
+
+  {isCity && locationRow.latitude && locationRow.longitude && (
+    <WeatherHistory
+      lat={locationRow.latitude}
+      lon={locationRow.longitude}
+      cityName={displayName}
+    />
+  )}
 
   {isCounty && children.length > 0 && (
     <RelatedLocations

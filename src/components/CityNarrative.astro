@@ -1,0 +1,23 @@
+---
+import { generateCityContent } from '../lib/city-content';
+import type { LocationRow, RiskSummaryRow } from '../lib/db';
+
+interface Props {
+  location: LocationRow;
+  summary: RiskSummaryRow;
+}
+
+const { location, summary } = Astro.props;
+const c = generateCityContent(location, summary);
+---
+
+<section class="mt-8 bg-white rounded-xl border border-gray-200 p-5 space-y-4 text-gray-700 leading-relaxed text-sm">
+  <h2 class="text-lg font-semibold text-gray-900">
+    Natural Hazard Profile: {location.name}, {location.state_name}
+  </h2>
+
+  <p>{c.paragraphOverview}</p>
+  <p>{c.paragraphPrimaryRisk}</p>
+  <p>{c.paragraphRiskProfile}</p>
+  <p class="text-gray-600 italic border-t border-gray-100 pt-4">{c.paragraphPreparedness}</p>
+</section>

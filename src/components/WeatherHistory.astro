@@ -1,0 +1,165 @@
+---
+/**
+ * WeatherHistory — fetches real historical weather data from Open-Meteo
+ * (free, no API key, CORS-enabled) and displays the last 12 months of
+ * climate context for this city.
+ *
+ * Runs client-side so it doesn't block SSR / build, and each city gets
+ * live data unique to its lat/lon — making pages individually valuable.
+ */
+interface Props {
+  lat: number | null | undefined;
+  lon: number | null | undefined;
+  cityName: string;
+}
+const { lat, lon, cityName } = Astro.props;
+const hasCoords = lat != null && lon != null;
+---
+
+{hasCoords && (
+  <section
+    class="mt-8 bg-white rounded-xl border border-gray-200 p-5"
+    id="weather-history-section"
+    data-lat={lat}
+    data-lon={lon}
+    data-city={cityName}
+  >
+    <h2 class="font-semibold text-gray-900 mb-1">Recent Climate Data for {cityName}</h2>
+    <p class="text-xs text-gray-400 mb-4">Last 12 months · Source: Open-Meteo archive</p>
+
+    <div id="weather-loading" class="text-sm text-gray-400 animate-pulse">Loading climate data…</div>
+
+    <div id="weather-content" class="hidden">
+      <!-- Annual summary chips -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5" id="weather-chips"></div>
+
+      <!-- Notable events -->
+      <div id="notable-events" class="hidden">
+        <h3 class="text-sm font-semibold text-gray-800 mb-2">Notable Weather Days (last 12 months)</h3>
+        <div id="events-list" class="space-y-1 text-sm text-gray-600"></div>
+      </div>
+    </div>
+
+    <div id="weather-error" class="hidden text-sm text-gray-400 italic">
+      Climate data temporarily unavailable.
+    </div>
+  </section>
+)}
+
+<script>
+(async () => {
+  const section = document.getElementById('weather-history-section');
+  if (!section) return;
+
+  const lat  = parseFloat(section.dataset.lat ?? '');
+  const lon  = parseFloat(section.dataset.lon ?? '');
+  const city = section.dataset.city ?? '';
+
+  if (isNaN(lat) || isNaN(lon)) return;
+
+  const loading = document.getElementById('weather-loading')!;
+  const content = document.getElementById('weather-content')!;
+  const error   = document.getElementById('weather-error')!;
+  const chips   = document.getElementById('weather-chips')!;
+  const eventsBox  = document.getElementById('notable-events')!;
+  const eventsList = document.getElementById('events-list')!;
+
+  // Date range: last 365 days
+  const end   = new Date(); end.setDate(end.getDate() - 1);
+  const start = new Date(end); start.setFullYear(start.getFullYear() - 1);
+  const fmt = (d: Date) => d.toISOString().slice(0, 10);
+
+  try {
+    const url = `https://archive-api.open-meteo.com/v1/archive` +
+      `?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}` +
+      `&start_date=${fmt(start)}&end_date=${fmt(end)}` +
+      `&daily=temperature_2m_max,temperature_2m_min,precipitation_sum,windspeed_10m_max` +
+      `&temperature_unit=fahrenheit&windspeed_unit=mph&precipitation_unit=inch&timezone=auto`;
+
+    const res  = await fetch(url, { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) throw new Error('API error');
+    const data = await res.json();
+
+    const dates   = data.daily?.time           as string[] ?? [];
+    const tmax    = data.daily?.temperature_2m_max   as number[] ?? [];
+    const tmin    = data.daily?.temperature_2m_min   as number[] ?? [];
+    const precip  = data.daily?.precipitation_sum    as number[] ?? [];
+    const wind    = data.daily?.windspeed_10m_max    as number[] ?? [];
+
+    if (!dates.length) throw new Error('Empty response');
+
+    // --- Compute summary stats ---
+    const validTmax  = tmax.filter(v => v != null);
+    const validTmin  = tmin.filter(v => v != null);
+    const validP     = precip.filter(v => v != null);
+    const validW     = wind.filter(v => v != null);
+
+    const maxTemp    = Math.max(...validTmax);
+    const minTemp    = Math.min(...validTmin);
+    const totalPrecip = validP.reduce((a, b) => a + b, 0);
+    const maxWind    = Math.max(...validW);
+    const rainyDays  = validP.filter(v => v > 0.1).length;
+
+    // --- Chips ---
+    function chip(label: string, value: string, sub: string, color: string) {
+      return `<div class="rounded-lg border border-gray-100 p-3">
+        <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">${label}</p>
+        <p class="font-semibold ${color} text-lg">${value}</p>
+        <p class="text-xs text-gray-500">${sub}</p>
+      </div>`;
+    }
+
+    chips.innerHTML =
+      chip('Peak Temp', `${maxTemp.toFixed(0)}°F`, 'highest daily max', 'text-red-600') +
+      chip('Coldest Day', `${minTemp.toFixed(0)}°F`, 'lowest daily min', 'text-blue-600') +
+      chip('Total Precip', `${totalPrecip.toFixed(1)}"`, `${rainyDays} rain days`, 'text-indigo-600') +
+      chip('Peak Wind', `${maxWind.toFixed(0)} mph`, 'highest daily max', 'text-orange-600');
+
+    // --- Notable events (top 5 worst days) ---
+    interface Event { date: string; label: string; value: string }
+    const events: Event[] = [];
+
+    // Hottest days (>= 95°F)
+    tmax.forEach((t, i) => {
+      if (t >= 95) events.push({ date: dates[i], label: '🌡️ Extreme heat', value: `${t.toFixed(0)}°F high` });
+    });
+    // Freezing days (<= 10°F)
+    tmin.forEach((t, i) => {
+      if (t <= 10) events.push({ date: dates[i], label: '🥶 Hard freeze', value: `${t.toFixed(0)}°F low` });
+    });
+    // Heavy rain (>= 1 inch)
+    precip.forEach((p, i) => {
+      if (p >= 1.0) events.push({ date: dates[i], label: '🌧️ Heavy rain', value: `${p.toFixed(2)}"` });
+    });
+    // High wind (>= 50 mph)
+    wind.forEach((w, i) => {
+      if (w >= 50) events.push({ date: dates[i], label: '💨 High wind', value: `${w.toFixed(0)} mph` });
+    });
+
+    // Sort by date desc, take top 5
+    events.sort((a, b) => b.date.localeCompare(a.date));
+    const top5 = events.slice(0, 5);
+
+    if (top5.length) {
+      eventsBox.classList.remove('hidden');
+      eventsList.innerHTML = top5.map(e =>
+        `<div class="flex items-center justify-between px-3 py-2 bg-gray-50 rounded-lg">
+          <span>${e.label}</span>
+          <span class="font-mono font-medium text-gray-800">${e.value}</span>
+          <span class="text-xs text-gray-400 ml-3">${e.date}</span>
+        </div>`
+      ).join('');
+    } else {
+      eventsBox.classList.remove('hidden');
+      eventsList.innerHTML = `<p class="text-gray-400 text-sm">No extreme weather events recorded in the past 12 months at this location.</p>`;
+    }
+
+    loading.classList.add('hidden');
+    content.classList.remove('hidden');
+
+  } catch {
+    loading.classList.add('hidden');
+    error.classList.remove('hidden');
+  }
+})();
+</script>

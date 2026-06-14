@@ -1,0 +1,144 @@
+---
+/**
+ * LocalFactors — differentiates cities within the same county by surfacing
+ * the data points that are unique per city: population, geographic position,
+ * estimated climate zone, and density tier.
+ * All data comes from the existing DB (LocationRow) — zero external API calls.
+ */
+import type { LocationRow, RiskSummaryRow } from '../lib/db';
+
+interface Props {
+  location: LocationRow;
+  summary: RiskSummaryRow;
+}
+
+const { location, summary } = Astro.props;
+
+const pop = location.population ?? 0;
+const lat = location.latitude ?? 0;
+const lon = location.longitude ?? 0;
+
+// --- Population density tier ---
+function densityTier(p: number): { label: string; color: string } {
+  if (p < 1_000)   return { label: 'Rural',        color: 'bg-green-100 text-green-800' };
+  if (p < 10_000)  return { label: 'Small Town',   color: 'bg-blue-100 text-blue-800' };
+  if (p < 50_000)  return { label: 'Suburban',     color: 'bg-indigo-100 text-indigo-800' };
+  if (p < 200_000) return { label: 'Urban',        color: 'bg-purple-100 text-purple-800' };
+  return              { label: 'Metro',           color: 'bg-red-100 text-red-800' };
+}
+
+// --- Coastal proximity ---
+function coastalContext(lat: number, lon: number, sc: string): { label: string; risk: string } {
+  if (sc === 'HI') return { label: 'Island / Pacific', risk: 'High coastal + tsunami exposure' };
+  if (sc === 'AK') return { label: 'Arctic / Subarctic', risk: 'Permafrost & coastal erosion risk' };
+  if (lon < -115 && lat > 32) return { label: 'Pacific Coast', risk: 'Tsunami, coastal flood & wildfire risk' };
+  if (lon > -77 && lat > 36)  return { label: 'Atlantic Coast', risk: 'Hurricane, nor\'easter & coastal flood risk' };
+  if (lon > -82 && lat < 36)  return { label: 'SE Atlantic Coast', risk: 'Hurricane & coastal flood risk' };
+  if (lat < 31 && lon < -88)  return { label: 'Gulf Coast', risk: 'Hurricane, surge & flood risk' };
+  if (lat > 41 && lon > -88 && lon < -76) return { label: 'Great Lakes', risk: 'Lake-effect snow & wind risk' };
+  return { label: 'Inland', risk: 'Reduced coastal hazard exposure' };
+}
+
+// --- Latitude climate band ---
+function latBand(lat: number, sc: string): string {
+  if (sc === 'HI') return 'Tropical (Hawaii)';
+  if (sc === 'AK') return 'Subarctic / Arctic';
+  if (lat < 26)    return 'Tropical / Subtropical';
+  if (lat < 32)    return 'Warm Subtropical';
+  if (lat < 37)    return 'Mild Temperate';
+  if (lat < 42)    return 'Moderate Continental';
+  if (lat < 47)    return 'Cool Continental';
+  return 'Northern Continental';
+}
+
+// --- Estimated wildfire season length ---
+function wildfireExposure(lon: number, sc: string, wfScore: number): string {
+  const western = ['CA','OR','WA','NV','AZ','NM','UT','CO','ID','MT','WY'];
+  if (western.includes(sc)) {
+    if (wfScore >= 7) return 'High — long dry fire season';
+    if (wfScore >= 4) return 'Moderate — summer fire risk';
+    return 'Lower — limited fire-prone terrain nearby';
+  }
+  if (wfScore >= 5) return 'Moderate — seasonal fire risk';
+  return 'Lower — moist climate limits wildfire frequency';
+}
+
+// --- Flood terrain proxy from FEMA flood score ---
+function floodTerrain(floodScore: number, countyName?: string): string {
+  if (floodScore >= 7.5) return 'High — significant lowland or floodplain exposure';
+  if (floodScore >= 5.0) return 'Moderate — some flood-prone terrain in area';
+  if (floodScore >= 2.5) return 'Lower — limited floodplain exposure';
+  return 'Minimal — county topography limits flood risk';
+}
+
+const sc         = location.state_code;
+const density    = densityTier(pop);
+const coastal    = coastalContext(lat, lon, sc);
+const band       = latBand(lat, sc);
+const wfExp      = wildfireExposure(lon, sc, summary.wildfire_score);
+const floodExp   = floodTerrain(summary.flood_score, location.county_name);
+const coordStr   = lat && lon ? `${lat.toFixed(4)}° N, ${Math.abs(lon).toFixed(4)}° W` : 'N/A';
+---
+
+<section class="mt-8 bg-white rounded-xl border border-gray-200 p-5">
+  <h2 class="font-semibold text-gray-900 mb-4">Local Factors for {location.name}</h2>
+  <p class="text-sm text-gray-500 mb-4">
+    These city-level factors differentiate {location.name} from other communities in {location.county_name ?? location.state_name} County
+    and provide geographic context for its hazard exposure.
+  </p>
+
+  <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+
+    <!-- Population -->
+    <div class="rounded-lg border border-gray-100 p-3">
+      <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">Population</p>
+      <p class="font-semibold text-gray-800 text-sm">{pop > 0 ? pop.toLocaleString() : 'N/A'}</p>
+      <span class={`inline-block mt-1 text-xs px-2 py-0.5 rounded-full font-medium ${density.color}`}>
+        {density.label}
+      </span>
+    </div>
+
+    <!-- Location type (coastal/inland) -->
+    <div class="rounded-lg border border-gray-100 p-3">
+      <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">Geographic Zone</p>
+      <p class="font-semibold text-gray-800 text-sm">{coastal.label}</p>
+      <p class="text-xs text-gray-500 mt-1">{coastal.risk}</p>
+    </div>
+
+    <!-- Latitude climate band -->
+    <div class="rounded-lg border border-gray-100 p-3">
+      <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">Climate Band</p>
+      <p class="font-semibold text-gray-800 text-sm">{band}</p>
+      <p class="text-xs text-gray-500 mt-1">{lat ? `Latitude ${lat.toFixed(1)}°` : ''}</p>
+    </div>
+
+    <!-- Flood terrain -->
+    <div class="rounded-lg border border-gray-100 p-3">
+      <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">Flood Terrain</p>
+      <p class="text-sm text-gray-700">{floodExp}</p>
+      <p class="text-xs text-gray-400 mt-1">Flood score: {summary.flood_score.toFixed(1)}/10</p>
+    </div>
+
+    <!-- Wildfire exposure -->
+    <div class="rounded-lg border border-gray-100 p-3">
+      <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">Wildfire Exposure</p>
+      <p class="text-sm text-gray-700">{wfExp}</p>
+      <p class="text-xs text-gray-400 mt-1">Fire score: {summary.wildfire_score.toFixed(1)}/10</p>
+    </div>
+
+    <!-- Coordinates -->
+    <div class="rounded-lg border border-gray-100 p-3">
+      <p class="text-xs text-gray-400 uppercase tracking-wide mb-1">Coordinates</p>
+      <p class="font-mono text-sm text-gray-700">{coordStr}</p>
+      {location.county_name && (
+        <p class="text-xs text-gray-500 mt-1">{location.county_name} County</p>
+      )}
+    </div>
+
+  </div>
+
+  <p class="mt-4 text-xs text-gray-400">
+    Population and coordinates from SimpleMaps US Cities data. Hazard scores from FEMA National Risk Index.
+    Geographic classification derived from coordinates.
+  </p>
+</section>
