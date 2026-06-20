@@ -1,5 +1,5 @@
 ---
-import { categoryDescription, HAZARD_LABELS, HAZARD_ICONS, scoreToTextColor } from '../lib/risk-labels';
+import { HAZARD_LABELS, HAZARD_ICONS, scoreToTextColor } from '../lib/risk-labels';
 import type { RiskSummaryRow } from '../lib/db';
 
 interface Props {
@@ -8,13 +8,22 @@ interface Props {
 }
 
 const { summary, locationLabel } = Astro.props;
-const desc = categoryDescription(summary.risk_category);
+// Build a one-line, data-driven summary instead of a fixed boilerplate sentence
+// (the generic categoryDescription was repeated across thousands of pages — a
+// thin-content signal). The detailed unique narrative lives in CityNarrative.
 const topHazards = [summary.top_hazard_1, summary.top_hazard_2, summary.top_hazard_3].filter(Boolean) as string[];
+const topLabel = topHazards[0] ? (HAZARD_LABELS[topHazards[0]] ?? topHazards[0]) : null;
+const vsNational = summary.overall_score - summary.national_avg_score;
+const compareStr = vsNational > 0.5 ? 'above' : vsNational < -0.5 ? 'below' : 'near';
 ---
 
 <div class="bg-white rounded-xl border border-gray-200 p-5 h-full">
   <h2 class="font-semibold text-gray-800 mb-2">Risk Summary for {locationLabel}</h2>
-  {desc && <p class="text-gray-600 text-sm mb-3">{desc}</p>}
+  <p class="text-gray-600 text-sm mb-3">
+    {locationLabel} scores <strong>{summary.overall_score.toFixed(1)}/10</strong> ({summary.risk_category} risk),
+    {' '}{compareStr} the U.S. average of {summary.national_avg_score.toFixed(1)}.
+    {topLabel && <> The leading hazard is <strong>{topLabel}</strong>.</>}
+  </p>
   {topHazards.length > 0 && (
     <div class="mt-3">
       <p class="text-xs text-gray-500 uppercase tracking-wide mb-2 font-medium">Top Hazards</p>

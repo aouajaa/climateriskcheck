@@ -9,8 +9,10 @@ import {
   getLocationBySlug,
   getRiskSummary,
   getCountiesInState,
+  getTopCitiesInState,
 } from '../../../lib/db';
 import LiveAlerts from '../../../components/LiveAlerts.astro';
+import RelatedLocations from '../../../components/RelatedLocations.astro';
 import { generateMetaTitle, generateMetaDescription } from '../../../lib/seo';
 import { scoreToColor, scoreToTextColor } from '../../../lib/risk-labels';
 
@@ -20,6 +22,7 @@ if (!location) return Astro.redirect('/404');
 const summary = await getRiskSummary(location.id);
 
 const counties = await getCountiesInState(location.state_code);
+const topCities = await getTopCitiesInState(location.state_code, 12);
 
 const title = generateMetaTitle('state', location.name);
 const description = generateMetaDescription(
@@ -143,4 +146,12 @@ const structuredData = {
       </table>
     </div>
   </section>
+
+  {topCities.length > 0 && (
+    <RelatedLocations
+      locations={topCities}
+      heading={`Largest cities in ${location.name}`}
+      baseHref={`/risk/${state}/`}
+    />
+  )}
 </BaseLayout>

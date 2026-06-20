@@ -9,10 +9,15 @@ import AdSlot from '../../components/AdSlot.astro';
 import InsuranceNote from '../../components/InsuranceNote.astro';
 import RelatedLocations from '../../components/RelatedLocations.astro';
 import LiveAlerts from '../../components/LiveAlerts.astro';
+import CityNarrative from '../../components/CityNarrative.astro';
+import LocalFactors from '../../components/LocalFactors.astro';
+import WeatherHistory from '../../components/WeatherHistory.astro';
+import NearbyZips from '../../components/NearbyZips.astro';
 import {
   getLocationByZip,
   getRiskSummary,
   getRelatedCities,
+  getNearbyZips,
 } from '../../lib/db';
 import { generateMetaTitle, generateMetaDescription } from '../../lib/seo';
 import { slugify } from '../../lib/slugify';
@@ -25,6 +30,12 @@ if (!summary) return Astro.redirect('/404');
 
 const stateSlug = slugify(location.state_name);
 const relatedCities = await getRelatedCities(location.state_code, '', 8);
+const nearbyZips = await getNearbyZips(location, 16);
+
+const zipLabel = `ZIP ${zipcode}`;
+const countyHref = location.county_name
+  ? `/risk/${stateSlug}/${slugify(location.county_name)}-county`
+  : undefined;
 
 const title = generateMetaTitle('zip', location.name, location.state_name, zipcode);
 const description = generateMetaDescription(
@@ -63,6 +74,9 @@ const structuredData = {
 <BaseLayout {title} {description} {structuredData}>
   <Breadcrumb crumbs={[
     { label: location.state_name, href: `/risk/${stateSlug}` },
+    ...(location.county_name && countyHref
+      ? [{ label: `${location.county_name} County`, href: countyHref }]
+      : []),
     ...(location.city_name && cityHref
       ? [{ label: location.city_name, href: cityHref }]
       : []),
@@ -110,6 +124,41 @@ const structuredData = {
   />
 
   <InsuranceNote score={summary.overall_score} category={summary.risk_category} />
+
+  <CityNarrative location={location} summary={summary} kind="zip" displayName={zipLabel} />
+
+  <!-- Up-links to city & county for clear hierarchy -->
+  {(cityHref || countyHref) && (
+    <section class="mt-8 bg-white rounded-xl border border-gray-200 p-5">
+      <h2 class="font-semibold text-gray-800 mb-3">Risk for the surrounding area</h2>
+      <div class="flex flex-wrap gap-3">
+        {cityHref && location.city_name && (
+          <a href={cityHref}
+             class="px-4 py-2 rounded-lg border border-gray-200 hover:border-blue-300 text-sm text-blue-700 font-medium transition-colors">
+            🏙️ {location.city_name} risk overview
+          </a>
+        )}
+        {countyHref && location.county_name && (
+          <a href={countyHref}
+             class="px-4 py-2 rounded-lg border border-gray-200 hover:border-blue-300 text-sm text-blue-700 font-medium transition-colors">
+            🗺️ {location.county_name} County risk overview
+          </a>
+        )}
+        <a href={`/risk/${stateSlug}`}
+           class="px-4 py-2 rounded-lg border border-gray-200 hover:border-blue-300 text-sm text-blue-700 font-medium transition-colors">
+          📍 {location.state_name} statewide risk
+        </a>
+      </div>
+    </section>
+  )}
+
+  <LocalFactors location={location} summary={summary} />
+
+  {location.latitude && location.longitude && (
+    <WeatherHistory lat={location.latitude} lon={location.longitude} cityName={zipLabel} />
+  )}
+
+  <NearbyZips zips={nearbyZips} heading={`Nearby ZIP codes${location.county_name ? ` in ${location.county_name} County` : ''}`} />
 
   <RelatedLocations
     locations={relatedCities}

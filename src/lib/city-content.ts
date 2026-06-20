@@ -243,21 +243,121 @@ const PREP: Record<string, string[]> = {
   ],
 };
 
+// --- "What this means" bullets per hazard ---
+const HAZARD_BULLETS: Record<string, string[]> = {
+  flood: [
+    'Check whether your property sits in a FEMA-designated Special Flood Hazard Area — standard homeowners policies do not cover flood damage.',
+    'Consider National Flood Insurance Program (NFIP) coverage; there is typically a 30-day waiting period before it takes effect.',
+    'Keep critical utilities and valuables elevated above potential flood levels, and know your nearest higher-ground evacuation route.',
+  ],
+  earthquake: [
+    'Standard homeowners insurance excludes earthquake damage — a separate earthquake policy or endorsement is needed.',
+    'Secure heavy furniture, water heaters, and shelving to wall studs to reduce injury and damage during shaking.',
+    'Identify "drop, cover, and hold on" spots in each room and keep an emergency kit with water for at least 72 hours.',
+  ],
+  wildfire: [
+    'Create defensible space by clearing flammable vegetation within 30–100 feet of structures.',
+    'Use fire-resistant roofing and screen vents to block ember intrusion, the leading cause of home ignition.',
+    'Prepare a go-bag and evacuation plan; wildfires can move faster than expected when winds pick up.',
+  ],
+  tornado: [
+    'Identify the safest interior room on the lowest floor — away from windows — as your shelter.',
+    'Enable Wireless Emergency Alerts on your phone and have a NOAA weather radio as a backup.',
+    'Review whether your insurance covers wind and debris damage, and document belongings in advance.',
+  ],
+  hurricane: [
+    'Wind damage is usually covered by homeowners insurance, but storm-surge flooding requires separate flood coverage.',
+    'Know your evacuation zone and route before hurricane season begins each June.',
+    'Keep at least a week of supplies on hand; power and water service can be disrupted for days after landfall.',
+  ],
+  wind: [
+    'Inspect and reinforce roofing, siding, and garage doors, which are common failure points in high winds.',
+    'Secure or store outdoor furniture and loose objects that can become projectiles.',
+    'Confirm your policy covers wind damage and keep an inventory of property for claims.',
+  ],
+  hail: [
+    'Impact-resistant (Class 4) roofing can reduce hail damage and may lower insurance premiums.',
+    'Park vehicles under cover when severe storms are forecast to avoid costly hail damage.',
+    'Document roof and property condition annually to streamline any future hail claims.',
+  ],
+  drought: [
+    'Adopt water-efficient landscaping and fixtures to reduce strain during extended dry periods.',
+    'Be aware that prolonged drought raises secondary risks including wildfire and foundation soil movement.',
+    'Follow local water-use restrictions, which may be enacted during severe drought conditions.',
+  ],
+  heat: [
+    'Ensure reliable air conditioning and identify nearby cooling centers for extreme heat days.',
+    'Check on elderly neighbors and never leave children or pets in parked vehicles.',
+    'Stay hydrated and limit outdoor activity during the hottest hours when heat advisories are issued.',
+  ],
+  winter: [
+    'Insulate pipes and keep a backup heat source to prevent freezing during extended cold.',
+    'Maintain an emergency kit in your vehicle and home for snow- or ice-related power outages.',
+    'Clear roof snow loads when heavy to prevent structural strain and ice dams.',
+  ],
+  lightning: [
+    'Install whole-home surge protection to shield electronics from strike-related power surges.',
+    'Follow the "when thunder roars, go indoors" rule and wait 30 minutes after the last thunder.',
+    'Avoid plumbing and corded electronics during active thunderstorms.',
+  ],
+  landslide: [
+    'Watch for warning signs such as new cracks, tilting trees, or changes in water drainage on slopes.',
+    'Standard insurance generally excludes landslide and earth-movement damage — ask about specialized coverage.',
+    'Have an evacuation plan ready during periods of intense or prolonged rainfall.',
+  ],
+  coastal_flood: [
+    'Coastal flood and storm-surge damage requires separate flood insurance, not standard homeowners coverage.',
+    'Know your evacuation zone and monitor tidal and surge forecasts during coastal storms.',
+    'Elevate utilities and consider flood-resistant construction in low-lying shoreline areas.',
+  ],
+  cold_wave: [
+    'Protect pipes, pets, and plants, and ensure heating systems are serviced before winter.',
+    'Keep emergency heat and supplies ready in case of cold-related power outages.',
+    'Dress in layers and limit exposure during extreme cold to prevent frostbite and hypothermia.',
+  ],
+  ice_storm: [
+    'Prepare for multi-day power outages, as ice accretion frequently downs power lines.',
+    'Keep walkways treated and avoid travel during freezing-rain events.',
+    'Have a backup heat source and charged devices ready before winter storms arrive.',
+  ],
+  tsunami: [
+    'If you feel strong shaking near the coast, move to high ground immediately — do not wait for an official warning.',
+    'Learn your community evacuation routes and the location of designated assembly areas.',
+    'Standard homeowners insurance excludes tsunami flooding; flood coverage may be needed.',
+  ],
+  volcano: [
+    'Keep dust masks and eye protection on hand for ashfall events, which can affect breathing and visibility.',
+    'Monitor official volcano alert levels and have an evacuation plan for lava or lahar zones.',
+    'Protect electronics and HVAC systems from fine volcanic ash during eruptions.',
+  ],
+  avalanche: [
+    'Check avalanche forecasts before backcountry travel and carry a beacon, probe, and shovel.',
+    'Be aware of slope angles and recent snow loading, which drive avalanche risk.',
+    'Properties in runout zones may require specialized hazard assessment and insurance.',
+  ],
+};
+
 // --- Main export ---
 export interface CityContent {
   paragraphOverview: string;
   paragraphPrimaryRisk: string;
   paragraphRiskProfile: string;
   paragraphPreparedness: string;
+  whatThisMeans: string[];
 }
+
+export type LocationKind = 'city' | 'zip' | 'county';
 
 export function generateCityContent(
   location: LocationRow,
   summary: RiskSummaryRow,
+  kind: LocationKind = 'city',
+  displayNameOverride?: string,
 ): CityContent {
-  const seed = hashStr(location.slug);
+  // Seed from the most specific identifier so each ZIP/city/county varies
+  const seed = hashStr(location.zip_code ?? location.full_slug ?? location.slug);
 
-  const city     = location.name;
+  const city     = displayNameOverride ?? location.name;
   const state    = location.state_name;
   const county   = location.county_name;
   const pop      = location.population;
@@ -270,12 +370,30 @@ export function generateCityContent(
   const h2       = summary.top_hazard_2;
   const h3       = summary.top_hazard_3;
 
-  // --- Paragraph 1: Overview ---
-  const overviewVariants = [
-    `${city} is ${popStr}${county ? ` in ${county} County` : ''}, ${geo}. The area experiences ${climate.detail}, with ${climate.season} shaping the pattern of natural hazards that residents encounter. Understanding the local risk profile is essential for anyone living in, moving to, or owning property in ${city}.`,
-    `Located ${geo}${county ? ` in ${county} County` : ''}, ${city} is ${popStr}. The ${climate.label} climate that characterizes this part of ${state} — marked by ${climate.detail} — directly influences the types and severity of natural hazards present, making ${city} a community where hazard awareness has real practical value.`,
-    `${city}${county ? `, in ${county} County,` : ''} is ${popStr} situated ${geo}. Its ${climate.label} climate brings ${climate.detail}, and in particular ${climate.season}. These conditions collectively define the natural hazard environment that ${city} residents and property owners must navigate.`,
-  ];
+  // --- Paragraph 1: Overview (framing differs by location kind) ---
+  let overviewVariants: string[];
+  if (kind === 'zip') {
+    const placeStr = location.city_name
+      ? `the ${location.city_name} area`
+      : `${county ? county + ' County' : state}`;
+    overviewVariants = [
+      `${city} covers part of ${placeStr}${county && location.city_name ? ` in ${county} County` : ''}, ${geo}. The surrounding region experiences ${climate.detail}, with ${climate.season} shaping the natural hazards that residents of this ZIP code face. Risk scores here are derived from FEMA data for the encompassing county.`,
+      `Located ${geo}, ${city}${location.city_name ? ` serves the ${location.city_name} community` : ''}${county ? ` within ${county} County` : ''}. The ${climate.label} climate of this part of ${state} — bringing ${climate.detail} — directly shapes the hazard exposure for properties in this postal area.`,
+      `${city}${location.city_name ? ` in ${location.city_name}` : ''}${county ? `, ${county} County,` : ''} sits ${geo}. Its ${climate.label} climate produces ${climate.detail}, and notably ${climate.season}. These conditions define the natural disaster environment for households across this ZIP code.`,
+    ];
+  } else if (kind === 'county') {
+    overviewVariants = [
+      `${city} is located ${geo} in ${state}${pop ? `, home to roughly ${pop.toLocaleString()} residents` : ''}. The county experiences ${climate.detail}, with ${climate.season} shaping the natural hazards faced by its communities. FEMA assesses risk at this county level, providing the baseline for every city and ZIP code within its boundaries.`,
+      `Situated ${geo}, ${city} in ${state} experiences a ${climate.label} climate marked by ${climate.detail}. ${climate.season.charAt(0).toUpperCase() + climate.season.slice(1)} is a defining feature of the regional hazard profile that affects residents and property owners countywide.`,
+      `${city}, ${geo} in ${state}, is characterized by its ${climate.label} climate — ${climate.detail}. The county faces ${climate.season}, and its FEMA risk assessment establishes the hazard baseline shared by all the towns and cities it contains.`,
+    ];
+  } else {
+    overviewVariants = [
+      `${city} is ${popStr}${county ? ` in ${county} County` : ''}, ${geo}. The area experiences ${climate.detail}, with ${climate.season} shaping the pattern of natural hazards that residents encounter. Understanding the local risk profile is essential for anyone living in, moving to, or owning property in ${city}.`,
+      `Located ${geo}${county ? ` in ${county} County` : ''}, ${city} is ${popStr}. The ${climate.label} climate that characterizes this part of ${state} — marked by ${climate.detail} — directly influences the types and severity of natural hazards present, making ${city} a community where hazard awareness has real practical value.`,
+      `${city}${county ? `, in ${county} County,` : ''} is ${popStr} situated ${geo}. Its ${climate.label} climate brings ${climate.detail}, and in particular ${climate.season}. These conditions collectively define the natural hazard environment that ${city} residents and property owners must navigate.`,
+    ];
+  }
   const paragraphOverview = pick(overviewVariants, seed, 0);
 
   // --- Paragraph 2: Primary Risk ---
@@ -308,10 +426,18 @@ export function generateCityContent(
     .replace(/{city}/g, city)
     .replace(/{h1}/g, hazardName(h1));
 
+  // --- "What this means" bullets — specific to the top hazard ---
+  const allBullets = HAZARD_BULLETS[h1 ?? 'flood'] ?? HAZARD_BULLETS['flood'];
+  // Rotate the starting bullet by the seed so neighboring areas lead with
+  // a different point, then take 3 (wrapping around).
+  const startIdx = Math.abs(seed) % allBullets.length;
+  const whatThisMeans = [0, 1, 2].map(i => allBullets[(startIdx + i) % allBullets.length]);
+
   return {
     paragraphOverview,
     paragraphPrimaryRisk,
     paragraphRiskProfile,
     paragraphPreparedness,
+    whatThisMeans,
   };
 }

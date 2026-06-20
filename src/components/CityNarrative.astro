@@ -1,23 +1,46 @@
 ---
-import { generateCityContent } from '../lib/city-content';
+import { generateCityContent, type LocationKind } from '../lib/city-content';
+import { HAZARD_LABELS, HAZARD_ICONS } from '../lib/risk-labels';
 import type { LocationRow, RiskSummaryRow } from '../lib/db';
 
 interface Props {
   location: LocationRow;
   summary: RiskSummaryRow;
+  kind?: LocationKind;
+  displayName?: string;
 }
 
-const { location, summary } = Astro.props;
-const c = generateCityContent(location, summary);
+const { location, summary, kind = 'city', displayName } = Astro.props;
+const label = displayName ?? location.name;
+const c = generateCityContent(location, summary, kind, displayName);
+
+const topHazard = summary.top_hazard_1;
+const topHazardLabel = topHazard ? (HAZARD_LABELS[topHazard] ?? topHazard) : 'top hazard';
+const topHazardIcon = topHazard ? (HAZARD_ICONS[topHazard] ?? '⚠️') : '⚠️';
 ---
 
 <section class="mt-8 bg-white rounded-xl border border-gray-200 p-5 space-y-4 text-gray-700 leading-relaxed text-sm">
   <h2 class="text-lg font-semibold text-gray-900">
-    Natural Hazard Profile: {location.name}, {location.state_name}
+    Natural Hazard Profile: {label}, {location.state_name}
   </h2>
 
   <p>{c.paragraphOverview}</p>
   <p>{c.paragraphPrimaryRisk}</p>
   <p>{c.paragraphRiskProfile}</p>
   <p class="text-gray-600 italic border-t border-gray-100 pt-4">{c.paragraphPreparedness}</p>
+
+  <div class="border-t border-gray-100 pt-4">
+    <h3 class="font-semibold text-gray-800 mb-3 flex items-center gap-2">
+      <span aria-hidden="true">{topHazardIcon}</span>
+      What this means for {label}: {topHazardLabel} preparedness
+    </h3>
+    <ul class="space-y-2">
+      {c.whatThisMeans.map(point => (
+        <li class="flex gap-2">
+          <span class="text-blue-500 flex-shrink-0 mt-0.5" aria-hidden="true">▸</span>
+          <span>{point}</span>
+        </li>
+      ))}
+    </ul>
+  </div>
 </section>

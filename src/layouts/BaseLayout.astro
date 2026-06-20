@@ -1,5 +1,6 @@
 ---
 import '../styles/global.css';
+import { US_STATES } from '../lib/us-states';
 
 interface Props {
   title: string;
@@ -64,6 +65,17 @@ const ADSENSE_PUB_ID = 'ca-pub-XXXXXXXXXXXXXXXXX'; // Replace with your AdSense 
 
   <footer class="mt-16 border-t border-gray-200 bg-white py-10 px-4">
     <div class="max-w-4xl mx-auto text-sm text-gray-500">
+      <nav aria-label="Explore by state" class="mb-8">
+        <h2 class="font-semibold text-gray-700 mb-3">Explore Natural Disaster Risk by State</h2>
+        <ul class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-x-4 gap-y-1">
+          {US_STATES.map(s => (
+            <li>
+              <a href={`/risk/${s.slug}`} class="hover:text-blue-700">{s.name}</a>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
       <p class="mb-2">
         Data sourced from the FEMA National Risk Index (NRI). For informational purposes only.
         Always consult official sources and licensed professionals for insurance and safety decisions.

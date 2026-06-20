@@ -12,12 +12,14 @@ import LiveAlerts from '../../../components/LiveAlerts.astro';
 import CityNarrative from '../../../components/CityNarrative.astro';
 import LocalFactors from '../../../components/LocalFactors.astro';
 import WeatherHistory from '../../../components/WeatherHistory.astro';
+import NearbyZips from '../../../components/NearbyZips.astro';
 import {
   getLocationBySlug,
   getRiskSummary,
   getChildLocations,
   getRelatedCities,
   getZipsInCity,
+  getZipsInCounty,
 } from '../../../lib/db';
 import { generateMetaTitle, generateMetaDescription } from '../../../lib/seo';
 
@@ -39,6 +41,10 @@ const children = isCounty
 
 const relatedCities = isCity
   ? await getRelatedCities(locationRow.state_code, locationRow.slug, 8)
+  : [];
+
+const countyZips = isCounty && locationRow.county_fips
+  ? await getZipsInCounty(locationRow.county_fips, 24)
   : [];
 
 const displayName = isCounty
@@ -131,8 +137,13 @@ const structuredData = {
 
   <InsuranceNote score={summary.overall_score} category={summary.risk_category} />
 
-  {isCity && (
-    <CityNarrative location={locationRow} summary={summary} />
+  {(isCity || isCounty) && (
+    <CityNarrative
+      location={locationRow}
+      summary={summary}
+      kind={isCounty ? 'county' : 'city'}
+      displayName={displayName}
+    />
   )}
 
   {isCity && (
@@ -153,6 +164,10 @@ const structuredData = {
       heading={`Cities in ${displayName}`}
       baseHref={`/risk/${state}/`}
     />
+  )}
+
+  {isCounty && countyZips.length > 0 && (
+    <NearbyZips zips={countyZips} heading={`ZIP codes in ${displayName}`} />
   )}
 
   {isCity && children.length > 0 && (

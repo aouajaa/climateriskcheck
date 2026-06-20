@@ -124,6 +124,68 @@ export async function getZipsInCity(cityName: string, stateCode: string, limit =
     WHERE l.type = 'zip' AND l.city_name = ? AND l.state_code = ?
     ORDER BY l.population DESC LIMIT ?`, [cityName, stateCode, limit]);
 }
+
+/**
+ * Geographically nearest ZIP codes — primarily within the same county
+ * (county_fips is indexed → fast), ordered by squared Euclidean distance from
+ * the given location. Falls back to same-state nearest if the county is sparse.
+ */
+export async function getNearbyZips(loc: LocationRow, limit = 16) {
+  const lat = loc.latitude ?? 0;
+  const lon = loc.longitude ?? 0;
+  const results: (LocationRow & { overall_score?: number })[] = [];
+  const seen = new Set<number>([loc.id]);
+
+  if (loc.county_fips && lat && lon) {
+    const inCounty = await all<LocationRow & { overall_score?: number }>(`
+      SELECT l.*, rs.overall_score,
+        ((l.latitude - ?) * (l.latitude - ?) + (l.longitude - ?) * (l.longitude - ?)) AS dist
+      FROM locations l
+      LEFT JOIN risk_summary rs ON rs.location_id = l.id
+      WHERE l.type = 'zip' AND l.county_fips = ? AND l.id != ?
+        AND l.latitude IS NOT NULL AND l.longitude IS NOT NULL
+      ORDER BY dist ASC LIMIT ?`,
+      [lat, lat, lon, lon, loc.county_fips, loc.id, limit]);
+    for (const r of inCounty) { if (!seen.has(r.id)) { seen.add(r.id); results.push(r); } }
+  }
+
+  // Top up with same-state nearest ZIPs if the county didn't yield enough
+  if (results.length < limit && lat && lon) {
+    const inState = await all<LocationRow & { overall_score?: number }>(`
+      SELECT l.*, rs.overall_score,
+        ((l.latitude - ?) * (l.latitude - ?) + (l.longitude - ?) * (l.longitude - ?)) AS dist
+      FROM locations l
+      LEFT JOIN risk_summary rs ON rs.location_id = l.id
+      WHERE l.type = 'zip' AND l.state_code = ? AND l.id != ?
+        AND l.latitude IS NOT NULL AND l.longitude IS NOT NULL
+      ORDER BY dist ASC LIMIT ?`,
+      [lat, lat, lon, lon, loc.state_code, loc.id, limit * 2]);
+    for (const r of inState) {
+      if (results.length >= limit) break;
+      if (!seen.has(r.id)) { seen.add(r.id); results.push(r); }
+    }
+  }
+
+  return results.slice(0, limit);
+}
+
+/** ZIP codes within a county (for county-page internal linking). */
+export async function getZipsInCounty(countyFips: string, limit = 30) {
+  return all<LocationRow & { overall_score?: number }>(`
+    SELECT l.*, rs.overall_score FROM locations l
+    LEFT JOIN risk_summary rs ON rs.location_id = l.id
+    WHERE l.type = 'zip' AND l.county_fips = ?
+    ORDER BY l.population DESC LIMIT ?`, [countyFips, limit]);
+}
+
+/** Largest cities in a state by population (for state-hub internal linking). */
+export async function getTopCitiesInState(stateCode: string, limit = 12) {
+  return all<LocationRow & { overall_score?: number }>(`
+    SELECT l.*, rs.overall_score FROM locations l
+    LEFT JOIN risk_summary rs ON rs.location_id = l.id
+    WHERE l.type = 'city' AND l.state_code = ?
+    ORDER BY l.population DESC LIMIT ?`, [stateCode, limit]);
+}
 export async function getCountiesInState(stateCode: string) {
   return all<LocationRow & { overall_score?: number }>(`
     SELECT l.*, rs.overall_score FROM locations l
