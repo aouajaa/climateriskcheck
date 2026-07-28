@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getAllCountySlugs } from '../lib/db';
+import { LASTMOD, SITE } from '../lib/site-meta';
 
-const SITE = 'https://www.climateriskcheck.com';
 const PAGE_SIZE = 5000;
 
 export const GET: APIRoute = async ({ params }) => {
@@ -10,7 +10,7 @@ export const GET: APIRoute = async ({ params }) => {
   const slice = slugs.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   const urls = slice.map(({ full_slug }) =>
-    `  <url><loc>${SITE}/risk/${full_slug}</loc><changefreq>monthly</changefreq><priority>0.7</priority></url>`
+    `  <url><loc>${SITE}/risk/${full_slug}</loc><lastmod>${LASTMOD}</lastmod><changefreq>monthly</changefreq><priority>0.7</priority></url>`
   );
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>

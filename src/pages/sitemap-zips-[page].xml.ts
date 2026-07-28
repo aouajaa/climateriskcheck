@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { getAllZipCodes } from '../lib/db';
+import { LASTMOD, SITE } from '../lib/site-meta';
 
-const SITE = 'https://www.climateriskcheck.com';
 const PAGE_SIZE = 5000;
 
 export const GET: APIRoute = async ({ params }) => {
@@ -10,7 +10,7 @@ export const GET: APIRoute = async ({ params }) => {
   const slice = zips.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   const urls = slice.map(({ zip_code }) =>
-    `  <url><loc>${SITE}/zip/${zip_code}</loc><changefreq>monthly</changefreq><priority>0.5</priority></url>`
+    `  <url><loc>${SITE}/zip/${zip_code}</loc><lastmod>${LASTMOD}</lastmod><changefreq>monthly</changefreq><priority>0.5</priority></url>`
   );
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>
