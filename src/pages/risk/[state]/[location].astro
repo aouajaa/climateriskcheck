@@ -33,10 +33,13 @@ if (!summary) return Astro.redirect('/404');
 const isCounty = locationRow.type === 'county';
 const isCity = locationRow.type === 'city';
 
+// Étape 1 — maillage interne : les pages comté listent TOUTES leurs villes et
+// TOUS leurs ZIP (max réels : 129 villes / 295 ZIP par comté) ; les pages ville
+// listent TOUS leurs ZIP (max réel : 97). Plafonds larges = sécurité, non des coupes.
 const children = isCounty
-  ? await getChildLocations('county', locationRow.state_code, locationRow.county_fips ?? undefined, 20)
+  ? await getChildLocations('county', locationRow.state_code, locationRow.county_fips ?? undefined, 300)
   : isCity
-    ? await getZipsInCity(locationRow.city_name ?? locationRow.name, locationRow.state_code, 12)
+    ? await getZipsInCity(locationRow.city_name ?? locationRow.name, locationRow.state_code, 100)
     : [];
 
 const relatedCities = isCity
@@ -44,7 +47,7 @@ const relatedCities = isCity
   : [];
 
 const countyZips = isCounty && locationRow.county_fips
-  ? await getZipsInCounty(locationRow.county_fips, 24)
+  ? await getZipsInCounty(locationRow.county_fips, 400)
   : [];
 
 const displayName = isCounty
