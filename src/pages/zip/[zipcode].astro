@@ -38,15 +38,19 @@ const countyHref = location.county_name
   ? `/risk/${stateSlug}/${slugify(location.county_name)}-county`
   : undefined;
 
-const title = generateMetaTitle('zip', location.name, location.state_name, zipcode);
-const description = generateMetaDescription(
-  'zip',
-  `ZIP ${zipcode}${location.city_name ? ` (${location.city_name})` : ''}`,
-  location.state_name,
-  summary.overall_score,
-  summary.risk_category,
-  summary.top_hazard_1 ?? undefined
-);
+const metaInput = {
+  type: 'zip' as const,
+  name: `ZIP ${zipcode}`,
+  stateName: location.state_name,
+  stateCode: location.state_code,
+  score: summary.overall_score,
+  category: summary.risk_category,
+  topHazard: summary.top_hazard_1 ?? undefined,
+  zipCode: zipcode,
+  cityName: location.city_name ?? undefined,
+};
+const title = generateMetaTitle(metaInput);
+const description = generateMetaDescription(metaInput);
 
 const cityHref = location.city_name
   ? `/risk/${stateSlug}/${slugify(location.city_name)}`

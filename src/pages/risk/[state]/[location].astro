@@ -55,19 +55,17 @@ const displayName = isCounty
   ? `${locationRow.name} County`
   : locationRow.name;
 
-const title = generateMetaTitle(
-  locationRow.type,
-  displayName,
-  locationRow.state_name
-);
-const description = generateMetaDescription(
-  locationRow.type,
-  displayName,
-  locationRow.state_name,
-  summary.overall_score,
-  summary.risk_category,
-  summary.top_hazard_1 ?? undefined
-);
+const metaInput = {
+  type: locationRow.type,
+  name: displayName,
+  stateName: locationRow.state_name,
+  stateCode: locationRow.state_code,
+  score: summary.overall_score,
+  category: summary.risk_category,
+  topHazard: summary.top_hazard_1 ?? undefined,
+};
+const title = generateMetaTitle(metaInput);
+const description = generateMetaDescription(metaInput);
 
 const countyHref = isCity && locationRow.county_name && locationRow.county_fips
   ? `/risk/${state}/${locationRow.county_name.toLowerCase().replace(/\s+/g, '-')}-county`

@@ -1,38 +1,68 @@
-export function generateMetaTitle(
-  type: string,
-  name: string,
-  stateName?: string,
-  zipCode?: string
-): string {
-  if (type === 'zip') {
-    return `Natural Disaster Risk — ZIP Code ${zipCode} | ClimateRiskCheck`;
-  }
-  if (type === 'city') {
-    return `Natural Disaster Risk in ${name}, ${stateName} | ClimateRiskCheck`;
-  }
-  if (type === 'county') {
-    return `Natural Disaster Risk in ${name} County, ${stateName} | ClimateRiskCheck`;
-  }
-  if (type === 'state') {
-    return `Natural Disaster Risk in ${name} | ClimateRiskCheck`;
-  }
-  return 'Natural Disaster Risk by Location | ClimateRiskCheck';
+import { HAZARD_LABELS } from './risk-labels';
+
+// Étape 4 — titles & meta tuned to real search intent ("{place} disaster risk {year}",
+// score, FEMA). Year is computed per request (SSR) so it stays current automatically.
+// NOTE: only the <title>/<meta> TEXT changes here — URLs, canonicals and routes are
+// untouched.
+
+export interface MetaInput {
+  type: 'state' | 'county' | 'city' | 'zip';
+  /** Display name, already composed (e.g. "Houston", "Autauga County", "New York"). */
+  name: string;
+  stateName: string;
+  stateCode: string;
+  score?: number;
+  category?: string;
+  /** Raw hazard key (e.g. "flood"); converted to a human label internally. */
+  topHazard?: string;
+  zipCode?: string;
+  /** City name for ZIP pages. */
+  cityName?: string;
 }
 
-export function generateMetaDescription(
-  type: string,
-  name: string,
-  stateName: string,
-  score: number,
-  category: string,
-  topHazard?: string
-): string {
-  const hazardStr = topHazard ? ` Top hazard: ${topHazard}.` : '';
-  if (type === 'zip' || type === 'city') {
-    return `Natural disaster risk score for ${name}, ${stateName}: ${score}/10 (${category}).${hazardStr} Flood, earthquake, wildfire, tornado risk data from FEMA. Free lookup.`;
+function currentYear(): number {
+  return new Date().getFullYear();
+}
+
+function hazardLabel(h?: string): string {
+  if (!h) return '';
+  return HAZARD_LABELS[h] ?? h.replace(/_/g, ' ');
+}
+
+export function generateMetaTitle(input: MetaInput): string {
+  const y = currentYear();
+  const scoreStr = input.score != null ? `: ${input.score.toFixed(1)}/10` : '';
+
+  if (input.type === 'zip') {
+    // e.g. "ZIP 10001 NY Disaster Risk 2026: 7.6/10 (FEMA)"
+    return `ZIP ${input.zipCode} ${input.stateCode} Disaster Risk ${y}${scoreStr} (FEMA)`;
   }
-  if (type === 'county') {
-    return `${name} County, ${stateName} natural disaster risk: ${score}/10 (${category}).${hazardStr} FEMA-sourced flood, earthquake, wildfire, tornado, hurricane risk scores.`;
+  if (input.type === 'city' || input.type === 'county') {
+    // e.g. "Houston, TX Disaster Risk 2026: 6.2/10 (FEMA)"
+    //      "Autauga County, AL Disaster Risk 2026: 5.8/10 (FEMA)"
+    return `${input.name}, ${input.stateCode} Disaster Risk ${y}${scoreStr} (FEMA)`;
   }
-  return `Natural disaster risk scores for all cities and counties in ${name}. FEMA data: flood, earthquake, wildfire, tornado, hurricane risk ratings.`;
+  // state — e.g. "California Disaster Risk 2026: 4.9/10 — FEMA Risk Map"
+  return `${input.name} Disaster Risk ${y}${scoreStr} — FEMA Risk Map`;
+}
+
+export function generateMetaDescription(input: MetaInput): string {
+  const y = currentYear();
+  const cat = input.category ?? '';
+  const scoreCat = input.score != null ? `${input.score.toFixed(1)}/10${cat ? ` (${cat})` : ''}` : 'available';
+  const hz = hazardLabel(input.topHazard);
+  const hazardStr = hz ? ` Top hazard: ${hz}.` : '';
+
+  if (input.type === 'zip') {
+    const loc = `ZIP ${input.zipCode}${input.cityName ? ` (${input.cityName})` : ''}, ${input.stateName}`;
+    return `${loc} natural disaster risk for ${y}: ${scoreCat}.${hazardStr} FEMA flood, wildfire, quake & storm scores. Free.`;
+  }
+  if (input.type === 'city') {
+    return `${input.name}, ${input.stateName} natural disaster risk for ${y}: ${scoreCat}.${hazardStr} FEMA flood, wildfire, quake & storm scores. Free.`;
+  }
+  if (input.type === 'county') {
+    return `${input.name}, ${input.stateName} natural disaster risk for ${y}: ${scoreCat}.${hazardStr} FEMA flood, wildfire, earthquake & storm scores.`;
+  }
+  // state
+  return `${input.name} natural disaster risk map for ${y}: ${scoreCat}. Compare FEMA flood, wildfire, earthquake, tornado & hurricane risk by county.`;
 }

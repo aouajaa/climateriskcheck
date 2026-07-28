@@ -25,14 +25,16 @@ const summary = await getRiskSummary(location.id);
 const counties = await getCountiesInState(location.state_code);
 const topCities = await getTopCitiesInState(location.state_code, 12);
 
-const title = generateMetaTitle('state', location.name);
-const description = generateMetaDescription(
-  'state',
-  location.name,
-  location.name,
-  summary?.overall_score ?? 4.5,
-  summary?.risk_category ?? 'Moderate'
-);
+const metaInput = {
+  type: 'state' as const,
+  name: location.name,
+  stateName: location.name,
+  stateCode: location.state_code,
+  score: summary?.overall_score,
+  category: summary?.risk_category,
+};
+const title = generateMetaTitle(metaInput);
+const description = generateMetaDescription(metaInput);
 
 const pageUrl = `https://www.climateriskcheck.com/risk/${state}`;
 const crumbs = [{ label: location.name }];
