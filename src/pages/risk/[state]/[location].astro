@@ -22,6 +22,7 @@ import {
   getZipsInCounty,
 } from '../../../lib/db';
 import { generateMetaTitle, generateMetaDescription } from '../../../lib/seo';
+import { buildBreadcrumbList, buildFAQPage, buildDataset, buildPlace } from '../../../lib/structured-data';
 
 const { state, location: locationSlug } = Astro.params;
 const fullSlug = `${state}/${locationSlug}`;
@@ -72,12 +73,25 @@ const countyHref = isCity && locationRow.county_name && locationRow.county_fips
   ? `/risk/${state}/${locationRow.county_name.toLowerCase().replace(/\s+/g, '-')}-county`
   : undefined;
 
-const structuredData = {
+const pageUrl = `https://www.climateriskcheck.com/risk/${fullSlug}`;
+const labelWithState = `${displayName}, ${locationRow.state_name}`;
+
+// Shared crumbs — used both by the visual <Breadcrumb> and the JSON-LD BreadcrumbList.
+const crumbs = [
+  { label: locationRow.state_name, href: `/risk/${state}` },
+  ...(isCity && countyHref && locationRow.county_name
+    ? [{ label: `${locationRow.county_name} County`, href: countyHref }]
+    : []),
+  { label: displayName },
+];
+
+// Existing WebPage node (unchanged) + additive BreadcrumbList / FAQPage / Dataset / Place.
+const webPage = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
   name: title,
   description,
-  url: `https://www.climateriskcheck.com/risk/${fullSlug}`,
+  url: pageUrl,
   about: {
     '@type': 'AdministrativeArea',
     name: displayName,
@@ -89,16 +103,17 @@ const structuredData = {
     },
   },
 };
+const structuredData = [
+  webPage,
+  buildBreadcrumbList(crumbs, pageUrl),
+  buildFAQPage(labelWithState, locationRow.state_name, summary),
+  buildDataset(labelWithState, pageUrl),
+  buildPlace(locationRow, labelWithState),
+];
 ---
 
 <BaseLayout {title} {description} {structuredData}>
-  <Breadcrumb crumbs={[
-    { label: locationRow.state_name, href: `/risk/${state}` },
-    ...(isCity && countyHref && locationRow.county_name
-      ? [{ label: `${locationRow.county_name} County`, href: countyHref }]
-      : []),
-    { label: displayName },
-  ]} />
+  <Breadcrumb crumbs={crumbs} />
 
   <h1 class="text-3xl font-bold text-gray-900 mb-1">
     Natural Disaster Risk in {displayName}

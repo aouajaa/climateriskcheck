@@ -14,6 +14,7 @@ import {
 import LiveAlerts from '../../../components/LiveAlerts.astro';
 import RelatedLocations from '../../../components/RelatedLocations.astro';
 import { generateMetaTitle, generateMetaDescription } from '../../../lib/seo';
+import { buildBreadcrumbList, buildFAQPage, buildDataset } from '../../../lib/structured-data';
 import { scoreToColor, scoreToTextColor } from '../../../lib/risk-labels';
 
 const { state } = Astro.params;
@@ -33,22 +34,32 @@ const description = generateMetaDescription(
   summary?.risk_category ?? 'Moderate'
 );
 
-const structuredData = {
+const pageUrl = `https://www.climateriskcheck.com/risk/${state}`;
+const crumbs = [{ label: location.name }];
+
+const webPage = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
   name: title,
   description,
-  url: `https://www.climateriskcheck.com/risk/${state}`,
+  url: pageUrl,
   about: {
     '@type': 'AdministrativeArea',
     name: location.name,
     address: { '@type': 'PostalAddress', addressCountry: 'US', addressRegion: location.state_code },
   },
 };
+// WebPage (unchanged) + additive BreadcrumbList / Dataset, and FAQPage when we have scores.
+const structuredData = [
+  webPage,
+  buildBreadcrumbList(crumbs, pageUrl),
+  buildDataset(location.name, pageUrl),
+  ...(summary ? [buildFAQPage(location.name, location.name, summary)] : []),
+];
 ---
 
 <BaseLayout {title} {description} {structuredData}>
-  <Breadcrumb crumbs={[{ label: location.name }]} />
+  <Breadcrumb crumbs={crumbs} />
 
   <h1 class="text-3xl font-bold text-gray-900 mb-1">
     Natural Disaster Risk in {location.name}

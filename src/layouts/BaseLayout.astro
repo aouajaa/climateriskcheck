@@ -6,11 +6,16 @@ interface Props {
   title: string;
   description: string;
   canonicalUrl?: string;
-  structuredData?: object;
+  structuredData?: object | object[];
   noindex?: boolean;
 }
 
 const { title, description, canonicalUrl, structuredData, noindex = false } = Astro.props;
+// Accept either a single JSON-LD object (legacy) or an array of them (Étape 3).
+// Each becomes its own <script type="application/ld+json"> — purely additive.
+const structuredDataList = structuredData
+  ? (Array.isArray(structuredData) ? structuredData : [structuredData])
+  : [];
 const canonical = canonicalUrl ?? new URL(Astro.url.pathname, Astro.site).href;
 const ADSENSE_PUB_ID = 'ca-pub-5249193172165935'; // AdSense publisher ID
 ---
@@ -42,9 +47,9 @@ const ADSENSE_PUB_ID = 'ca-pub-5249193172165935'; // AdSense publisher ID
     crossorigin="anonymous"
   ></script>
 
-  {structuredData && (
-    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
-  )}
+  {structuredDataList.map(sd => (
+    <script type="application/ld+json" set:html={JSON.stringify(sd)} />
+  ))}
 </head>
 <body class="bg-gray-50 text-gray-900 font-sans min-h-screen flex flex-col">
   <header class="bg-white border-b border-gray-200 py-4 px-4 md:px-6">

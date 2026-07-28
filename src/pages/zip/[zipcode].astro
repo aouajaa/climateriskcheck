@@ -20,6 +20,7 @@ import {
   getNearbyZips,
 } from '../../lib/db';
 import { generateMetaTitle, generateMetaDescription } from '../../lib/seo';
+import { buildBreadcrumbList, buildFAQPage, buildDataset } from '../../lib/structured-data';
 import { slugify } from '../../lib/slugify';
 
 const { zipcode } = Astro.params;
@@ -51,12 +52,28 @@ const cityHref = location.city_name
   ? `/risk/${stateSlug}/${slugify(location.city_name)}`
   : undefined;
 
-const structuredData = {
+const pageUrl = `https://www.climateriskcheck.com/zip/${zipcode}`;
+const faqLabel = `ZIP ${zipcode}${location.city_name ? ` (${location.city_name})` : ''}`;
+
+// Shared crumbs — used by both <Breadcrumb> and the JSON-LD BreadcrumbList.
+const crumbs = [
+  { label: location.state_name, href: `/risk/${stateSlug}` },
+  ...(location.county_name && countyHref
+    ? [{ label: `${location.county_name} County`, href: countyHref }]
+    : []),
+  ...(location.city_name && cityHref
+    ? [{ label: location.city_name, href: cityHref }]
+    : []),
+  { label: `ZIP ${zipcode}` },
+];
+
+// Existing WebPage+Place node (unchanged) + additive BreadcrumbList / FAQPage / Dataset.
+const webPage = {
   '@context': 'https://schema.org',
   '@type': 'WebPage',
   name: title,
   description,
-  url: `https://www.climateriskcheck.com/zip/${zipcode}`,
+  url: pageUrl,
   about: {
     '@type': 'Place',
     name: `ZIP Code ${zipcode}`,
@@ -67,21 +84,21 @@ const structuredData = {
       addressRegion: location.state_code,
       ...(location.city_name ? { addressLocality: location.city_name } : {}),
     },
+    ...(location.latitude != null && location.longitude != null
+      ? { geo: { '@type': 'GeoCoordinates', latitude: location.latitude, longitude: location.longitude } }
+      : {}),
   },
 };
+const structuredData = [
+  webPage,
+  buildBreadcrumbList(crumbs, pageUrl),
+  buildFAQPage(faqLabel, location.state_name, summary),
+  buildDataset(faqLabel, pageUrl),
+];
 ---
 
 <BaseLayout {title} {description} {structuredData}>
-  <Breadcrumb crumbs={[
-    { label: location.state_name, href: `/risk/${stateSlug}` },
-    ...(location.county_name && countyHref
-      ? [{ label: `${location.county_name} County`, href: countyHref }]
-      : []),
-    ...(location.city_name && cityHref
-      ? [{ label: location.city_name, href: cityHref }]
-      : []),
-    { label: `ZIP ${zipcode}` },
-  ]} />
+  <Breadcrumb crumbs={crumbs} />
 
   <h1 class="text-3xl font-bold text-gray-900 mb-1">
     Natural Disaster Risk — ZIP Code {zipcode}
