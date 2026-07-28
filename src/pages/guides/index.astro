@@ -1,0 +1,46 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import { GUIDES } from '../../lib/guides';
+import { buildBreadcrumbList } from '../../lib/structured-data';
+
+const pageUrl = 'https://www.climateriskcheck.com/guides';
+const crumbs = [{ label: 'Risk Guides' }];
+
+const year = new Date().getFullYear();
+const title = `Natural Disaster Risk Guides & Rankings (${year}) | ClimateRiskCheck`;
+const description = `FEMA-based natural disaster risk rankings for ${year}: highest and safest US counties and cities, plus flood, wildfire, tornado, hurricane, earthquake, heat and drought risk leaders.`;
+
+const structuredData = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: title,
+    description,
+    url: pageUrl,
+  },
+  buildBreadcrumbList(crumbs, pageUrl),
+];
+---
+
+<BaseLayout {title} {description} {structuredData}>
+  <Breadcrumb crumbs={crumbs} />
+
+  <h1 class="text-3xl font-bold text-gray-900 mb-3">Natural Disaster Risk Guides</h1>
+  <p class="text-gray-600 mb-8 leading-relaxed">
+    Rankings of US counties and cities by natural disaster risk, built from FEMA's
+    National Risk Index ({year}). Explore the highest- and lowest-risk places overall,
+    or dive into specific hazards. Every entry links to a full risk profile.
+  </p>
+
+  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+    {GUIDES.map(g => (
+      <a href={`/guides/${g.slug}`}
+         class="block p-5 bg-white rounded-xl border border-gray-200
+                hover:border-blue-300 hover:shadow-sm transition-all">
+        <h2 class="font-semibold text-blue-700 mb-1">{g.h1}</h2>
+        <p class="text-sm text-gray-500">{g.metaDescription}</p>
+      </a>
+    ))}
+  </div>
+</BaseLayout>

@@ -1,0 +1,107 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import Breadcrumb from '../../components/Breadcrumb.astro';
+import AdSlot from '../../components/AdSlot.astro';
+import { getGuide, GUIDES } from '../../lib/guides';
+import { getRankedLocations } from '../../lib/db';
+import { scoreToColor } from '../../lib/risk-labels';
+import { buildBreadcrumbList } from '../../lib/structured-data';
+
+const { slug } = Astro.params;
+const guide = getGuide(slug!);
+if (!guide) return Astro.redirect('/404');
+
+const rows = await getRankedLocations({
+  entityType: guide.entityType,
+  column: guide.column,
+  order: guide.order,
+  limit: guide.limit,
+  minPopulation: guide.minPopulation,
+});
+
+const pageUrl = `https://www.climateriskcheck.com/guides/${guide.slug}`;
+const crumbs = [
+  { label: 'Risk Guides', href: '/guides' },
+  { label: guide.h1 },
+];
+
+// Other guides to cross-link at the bottom.
+const otherGuides = GUIDES.filter(g => g.slug !== guide.slug).slice(0, 8);
+
+const webPage = {
+  '@context': 'https://schema.org',
+  '@type': 'CollectionPage',
+  name: guide.title,
+  description: guide.metaDescription,
+  url: pageUrl,
+};
+const structuredData = [webPage, buildBreadcrumbList(crumbs, pageUrl)];
+---
+
+<BaseLayout title={guide.title} description={guide.metaDescription} {structuredData}>
+  <Breadcrumb crumbs={crumbs} />
+
+  <h1 class="text-3xl font-bold text-gray-900 mb-3">{guide.h1}</h1>
+  <p class="text-gray-600 mb-6 leading-relaxed">{guide.intro}</p>
+
+  <AdSlot slot="TOP_AD_SLOT_ID" />
+
+  <section class="mt-6 bg-white rounded-xl border border-gray-200 overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-gray-50 border-b border-gray-200">
+        <tr>
+          <th class="text-left px-4 py-3 font-medium text-gray-700 w-12">#</th>
+          <th class="text-left px-4 py-3 font-medium text-gray-700">
+            {guide.entityType === 'county' ? 'County' : 'City'}
+          </th>
+          <th class="text-left px-4 py-3 font-medium text-gray-700 hidden sm:table-cell">State</th>
+          <th class="text-right px-4 py-3 font-medium text-gray-700">{guide.metricLabel}</th>
+          <th class="text-right px-4 py-3 font-medium text-gray-700 hidden md:table-cell">Overall</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-gray-100">
+        {rows.map((row, i) => (
+          <tr class="hover:bg-gray-50 transition-colors">
+            <td class="px-4 py-3 text-gray-400 tabular-nums">{i + 1}</td>
+            <td class="px-4 py-3">
+              <a href={`/risk/${row.full_slug}`} class="font-medium text-blue-700 hover:text-blue-900">
+                {guide.entityType === 'county' ? `${row.name} County` : row.name}
+              </a>
+            </td>
+            <td class="px-4 py-3 text-gray-600 hidden sm:table-cell">{row.state_name}</td>
+            <td class="px-4 py-3 text-right tabular-nums">
+              {row.metric != null && (
+                <span style={`color: ${scoreToColor(row.metric)};`} class="font-bold">
+                  {row.metric.toFixed(1)}
+                </span>
+              )}
+            </td>
+            <td class="px-4 py-3 text-right tabular-nums text-gray-500 hidden md:table-cell">
+              {row.overall_score != null ? row.overall_score.toFixed(1) : '—'}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </section>
+
+  <p class="mt-4 text-xs text-gray-400">
+    Source: FEMA National Risk Index. Scores normalized 1–10. City scores inherit
+    county-level FEMA data. For informational purposes only.
+  </p>
+
+  <AdSlot slot="MID_AD_SLOT_ID" />
+
+  <section class="mt-10">
+    <h2 class="text-xl font-semibold text-gray-800 mb-4">More risk guides</h2>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      {otherGuides.map(g => (
+        <a href={`/guides/${g.slug}`}
+           class="px-4 py-3 bg-white rounded-lg border border-gray-200
+                  hover:border-blue-300 hover:shadow-sm text-sm text-blue-700 font-medium transition-all">
+          {g.h1}
+        </a>
+      ))}
+    </div>
+  </section>
+</BaseLayout>

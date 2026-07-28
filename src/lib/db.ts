@@ -186,6 +186,36 @@ export async function getTopCitiesInState(stateCode: string, limit = 12) {
     WHERE l.type = 'city' AND l.state_code = ?
     ORDER BY l.population DESC LIMIT ?`, [stateCode, limit]);
 }
+
+// Columns that ranking hub pages (Étape 5) are allowed to sort on. Whitelisted
+// so the metric can never be attacker-controlled SQL.
+const RANKABLE_COLUMNS = new Set([
+  'overall_score', 'flood_score', 'wildfire_score', 'tornado_score',
+  'hurricane_score', 'earthquake_score', 'heat_score', 'drought_score',
+  'hail_score', 'coastal_flood_score', 'winter_score',
+]);
+
+/**
+ * Ranked locations for /guides hub pages. Links only to existing deep pages.
+ * `column` must be one of RANKABLE_COLUMNS; `order` ASC (safest) or DESC (highest).
+ */
+export async function getRankedLocations(opts: {
+  entityType: 'city' | 'county';
+  column: string;
+  order: 'ASC' | 'DESC';
+  limit?: number;
+  minPopulation?: number;
+}) {
+  const { entityType, column, order, limit = 50, minPopulation = 0 } = opts;
+  if (!RANKABLE_COLUMNS.has(column)) throw new Error(`Illegal ranking column: ${column}`);
+  const dir = order === 'ASC' ? 'ASC' : 'DESC';
+  return all<LocationRow & { overall_score?: number; metric?: number }>(`
+    SELECT l.*, rs.overall_score, rs.${column} AS metric
+    FROM locations l JOIN risk_summary rs ON rs.location_id = l.id
+    WHERE l.type = ? AND l.population >= ? AND rs.${column} IS NOT NULL
+    ORDER BY rs.${column} ${dir}, l.population DESC
+    LIMIT ?`, [entityType, minPopulation, limit]);
+}
 export async function getCountiesInState(stateCode: string) {
   return all<LocationRow & { overall_score?: number }>(`
     SELECT l.*, rs.overall_score FROM locations l
